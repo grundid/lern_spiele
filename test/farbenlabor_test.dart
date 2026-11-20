@@ -1,6 +1,9 @@
 import 'package:ein_mal_eins/farbenlabor/lab_game.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
+import 'dart:math';
+
 import 'package:ein_mal_eins/farbenlabor/lab_state.dart';
+import 'package:ein_mal_eins/farbenlabor/tube_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -77,5 +80,19 @@ void main() {
     expect(last, LabTapResult.solved);
     expect(game.isSolved, isTrue);
     expect(game.stars, 3);
+  });
+
+  test('Kippwinkel: je weniger Flüssigkeit, desto steiler (max. 90°)', () {
+    const w = 60.0;
+    const h = w * 3.9;
+    final angles = [
+      for (final v in [4.0, 3.0, 2.0, 1.0, 0.2])
+        TubePainter.pourAngle(w, h, 4, v),
+    ];
+    for (var i = 1; i < angles.length; i++) {
+      expect(angles[i], greaterThan(angles[i - 1]));
+    }
+    expect(angles.first, greaterThan(0.3));
+    expect(angles.last, lessThanOrEqualTo(pi / 2));
   });
 }

@@ -39,6 +39,9 @@ class TubePainter extends CustomPainter {
     this.symbols = false,
     this.complete = false,
     this.selected = false,
+    this.tilt = 0,
+    this.wave = 0,
+    this.wavePhase = 0,
   });
 
   final List<Layer> layers;
@@ -46,6 +49,14 @@ class TubePainter extends CustomPainter {
   final bool symbols;
   final bool complete;
   final bool selected;
+
+  /// Drehung des Glases (wie bei Transform.rotate). Die Flüssigkeit bleibt
+  /// trotzdem waagerecht und fließt zur tieferen Seite.
+  final double tilt;
+
+  /// Stärke der Welle auf der Oberfläche (0 = glatt, 1 = kräftig).
+  final double wave;
+  final double wavePhase;
 
   static final Map<String, TextPainter> _symbolCache = {};
 
@@ -64,27 +75,11 @@ class TubePainter extends CustomPainter {
         glass, Paint()..color = Colors.white.withValues(alpha: 0.1));
 
     // Flüssigkeit
-    canvas.save();
-    canvas.clipPath(_glassPath(w, h, stroke));
     final top = headroom(w);
     final unit = (h - top - stroke) / capacity;
-    var y = h - stroke;
-    for (final layer in layers) {
-      if (layer.amount <= 0) continue;
-      final lh = unit * layer.amount;
-      final rect = Rect.fromLTRB(0, y - lh, w, y + 0.5);
-      final color = labColors[layer.color % labColors.length];
-      canvas.drawRect(rect, Paint()..color = color);
-      // Leichter Glanz oben auf jeder Schicht
-      canvas.drawRect(
-        Rect.fromLTRB(0, y - lh, w, y - lh + min(lh, unit * 0.12)),
-        Paint()..color = Colors.white.withValues(alpha: 0.18),
-      );
-      if (symbols && layer.amount >= 0.6) {
-        _drawSymbols(canvas, layer, w, y, unit);
-      }
-      y -= lh;
-    }
+    canvas.save();
+    canvas.clipPath(_glassPath(w, h, stroke));
+    _paintLiquid(canvas, w, h, stroke, unit);
     canvas.restore();
 
     // Glanzstreifen und Rand
@@ -129,6 +124,157 @@ class TubePainter extends CustomPainter {
           ..color = const Color(0xFF8D5B32),
       );
     }
+  }
+
+  /// Zeichnet die Schichten mit waagerechten Grenzen – auch im gekippten
+  /// Glas. Jede Schicht behält dabei ihre Menge (Fläche).
+  void _paintLiquid(
+      Canvas canvas, double w, double h, double stroke, double unit) {
+    // Richtung „nach unten“ (Schwerkraft) und quer dazu, im Glas gemessen.
+    final g = Offset(sin(tilt), cos(tilt));
+    final e = Offset(cos(tilt), -sin(tilt));
+    final inner = _interior(w, h, stroke);
+    final big = (w + h) * 2;
+    final visible = [
+      for (var i = 0; i < layers.length; i++)
+        if (layers[i].amount > 0.001) i,
+    ];
+
+    Offset at(double s, double d) => e * s + g * d;
+    Path band(double Function(double) upper, double Function(double) lower) {
+      final path = Path();
+      const steps = 28;
+      final span = w + h;
+      for (var i = 0; i <= steps; i++) {
+        final s = -span + 2 * span * i / steps;
+        final p = at(s, upper(s));
+        i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      }
+      for (var i = steps; i >= 0; i--) {
+        final s = -span + 2 * span * i / steps;
+        final p = at(s, lower(s));
+        path.lineTo(p.dx, p.dy);
+      }
+      return path..close();
+    }
+
+    final amp = unit * 0.22 * wave;
+    final waveLength = w * 1.15;
+    double surface(double depth, double s) =>
+        depth - amp * sin(2 * pi * s / waveLength + wavePhase);
+
+    var cumulative = 0.0;
+    double? deeper;
+    for (final i in visible) {
+      final layer = layers[i];
+      cumulative += layer.amount;
+      // Grenze so legen, dass darunter genau die Menge [cumulative] steht.
+      final flatY = (h - stroke) - unit * cumulative;
+      final depth = tilt == 0
+          ? flatY
+          : _depthForArea(
+              inner, g, _areaBeyond(inner, const Offset(0, 1), flatY));
+      final isTop = i == visible.last;
+      final lower = deeper ?? big;
+      final upper =
+          isTop ? (double s) => surface(depth, s) : (double _) => depth;
+      final color = labColors[layer.color % labColors.length];
+      canvas.drawPath(band(upper, (_) => lower), Paint()..color = color);
+      // Leichter Glanz oben auf jeder Schicht
+      canvas.drawPath(
+        band(upper, (s) => min(lower, upper(s) + unit * 0.12)),
+        Paint()..color = Colors.white.withValues(alpha: 0.18),
+      );
+      if (symbols && tilt == 0 && layer.amount >= 0.6) {
+        _drawSymbols(canvas, layer, w, lower == big ? h - stroke : lower, unit);
+      }
+      deeper = depth;
+    }
+  }
+
+  /// Kippwinkel (im Uhrzeigersinn, 0 … π/2), bei dem die Menge [volume]
+  /// gerade bis an die untere Kante der Glasöffnung reicht – so weit muss
+  /// das Glas zum Gießen gekippt werden.
+  static double pourAngle(double w, double h, int capacity, double volume) {
+    final stroke = w * 0.07;
+    final unit = (h - headroom(w) - stroke) / capacity;
+    final inner = _interior(w, h, stroke);
+    final target =
+        _areaBeyond(inner, const Offset(0, 1), (h - stroke) - unit * volume);
+    final lip = Offset(w - stroke, 0);
+    double held(double a) {
+      final g = Offset(sin(a), cos(a));
+      return _areaBeyond(inner, g, lip.dx * g.dx + lip.dy * g.dy);
+    }
+
+    var lo = 0.0;
+    var hi = pi / 2;
+    for (var i = 0; i < 30; i++) {
+      final mid = (lo + hi) / 2;
+      if (held(mid) > target) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return (lo + hi) / 2;
+  }
+
+  /// Innenraum des Glases als Vieleck (für die Flächenberechnung).
+  static List<Offset> _interior(double w, double h, double inset) {
+    final r = w / 2 - inset;
+    final cy = h - w / 2;
+    return [
+      Offset(inset, 0),
+      Offset(inset, cy),
+      for (var i = 1; i < 16; i++)
+        Offset(w / 2 - r * cos(pi * i / 16), cy + r * sin(pi * i / 16)),
+      Offset(w - inset, cy),
+      Offset(w - inset, 0),
+    ];
+  }
+
+  /// Fläche des Vielecks auf der Seite mit p·g ≥ c (unterhalb der Linie).
+  static double _areaBeyond(List<Offset> poly, Offset g, double c) {
+    final clipped = <Offset>[];
+    for (var i = 0; i < poly.length; i++) {
+      final a = poly[i];
+      final b = poly[(i + 1) % poly.length];
+      final da = a.dx * g.dx + a.dy * g.dy - c;
+      final db = b.dx * g.dx + b.dy * g.dy - c;
+      if (da >= 0) clipped.add(a);
+      if ((da >= 0) != (db >= 0)) {
+        final t = da / (da - db);
+        clipped.add(a + (b - a) * t);
+      }
+    }
+    var area = 0.0;
+    for (var i = 0; i < clipped.length; i++) {
+      final a = clipped[i];
+      final b = clipped[(i + 1) % clipped.length];
+      area += a.dx * b.dy - b.dx * a.dy;
+    }
+    return area.abs() / 2;
+  }
+
+  /// Tiefe c, bei der unterhalb genau [area] Fläche liegt.
+  static double _depthForArea(List<Offset> poly, Offset g, double area) {
+    var lo = double.infinity;
+    var hi = -double.infinity;
+    for (final p in poly) {
+      final d = p.dx * g.dx + p.dy * g.dy;
+      lo = min(lo, d);
+      hi = max(hi, d);
+    }
+    for (var i = 0; i < 30; i++) {
+      final mid = (lo + hi) / 2;
+      if (_areaBeyond(poly, g, mid) > area) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return (lo + hi) / 2;
   }
 
   void _drawSymbols(

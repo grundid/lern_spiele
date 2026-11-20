@@ -32,6 +32,11 @@ class _LabGameScreenState extends State<LabGameScreen>
   late LabGame _game;
   late final AnimationController _pourCtrl;
   late final AnimationController _shakeCtrl;
+
+  /// Welle im Zielglas: läuft über das Gießen hinaus und klingt dann ab.
+  late final AnimationController _waveCtrl;
+  int? _waveTube;
+  static const _waveSeconds = 1.8;
   final List<Timer> _timers = [];
 
   /// Laufender Gießvorgang und Zustand davor (für die Animation).
@@ -50,6 +55,10 @@ class _LabGameScreenState extends State<LabGameScreen>
     )..addStatusListener((s) {
         if (s == AnimationStatus.completed) _onPourDone();
       });
+    _waveCtrl = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: (_waveSeconds * 1000).round()),
+    );
     _shakeCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
@@ -64,6 +73,7 @@ class _LabGameScreenState extends State<LabGameScreen>
     }
     _pourCtrl.dispose();
     _shakeCtrl.dispose();
+    _waveCtrl.dispose();
     _game.dispose();
     widget.sound.music(on: false);
     super.dispose();
@@ -88,6 +98,8 @@ class _LabGameScreenState extends State<LabGameScreen>
           _before = before;
         });
         _pourCtrl.forward(from: 0);
+        _waveTube = pour!.to;
+        _waveCtrl.forward(from: 0);
       case LabTapResult.deselected:
       case LabTapResult.ignored:
         break;
@@ -135,6 +147,8 @@ class _LabGameScreenState extends State<LabGameScreen>
     }
     _timers.clear();
     _pourCtrl.stop();
+    _waveCtrl.stop();
+    _waveTube = null;
     setState(() {
       _pour = null;
       _before = null;
@@ -276,7 +290,7 @@ class _LabGameScreenState extends State<LabGameScreen>
     }
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_pourCtrl, _shakeCtrl]),
+      animation: Listenable.merge([_pourCtrl, _shakeCtrl, _waveCtrl]),
       builder: (context, _) {
         final pour = _pour;
         final children = <Widget>[];
@@ -320,6 +334,20 @@ class _LabGameScreenState extends State<LabGameScreen>
     var angle = 0.0;
     var layers = _layersOf(state.tubes[i]);
     var complete = state.isComplete(i);
+    var wave = 0.0;
+    var wavePhase = 0.0;
+
+    // Welle im Zielglas: beginnt, wenn der Strahl auftrifft, und klingt
+    // nach dem Gießen langsam aus.
+    if (i == _waveTube && _waveCtrl.isAnimating) {
+      final seconds = _waveCtrl.value * _waveSeconds;
+      const start = 0.24; // Strahl trifft auf (0,3 × 0,8 s)
+      const stop = 0.6; // Strahl reißt ab (0,75 × 0,8 s)
+      final rise = ((seconds - start) / 0.12).clamp(0.0, 1.0);
+      final decay = seconds < stop ? 1.0 : exp(-(seconds - stop) * 3.2);
+      wave = rise * decay;
+      wavePhase = seconds * 15;
+    }
 
     if (_game.selected == i) dy = -w * 0.6;
     if (_game.shaking == i && _shakeCtrl.isAnimating) {
@@ -336,13 +364,33 @@ class _LabGameScreenState extends State<LabGameScreen>
         layers = _layersOf(before.tubes[i], remove: flowed);
         complete = false;
         // Hinfahren (0–0.3), gießen (0.3–0.75), zurück (0.75–1).
-        final go = Curves.easeOut.transform((t / 0.3).clamp(0.0, 1.0));
-        final back = Curves.easeIn.transform(((t - 0.75) / 0.25).clamp(0, 1));
+        final goRaw = (t / 0.3).clamp(0.0, 1.0);
+        final backRaw = ((t - 0.75) / 0.25).clamp(0.0, 1.0);
+        final go = Curves.easeOut.transform(goRaw);
+        final back = Curves.easeIn.transform(backRaw);
         final k = go * (1 - back);
-        final pose = _pourPose(rect, rects[pour.to], w, h);
-        dx = (pose.$1.dx - rect.center.dx) * k;
-        dy = (pose.$1.dy - rect.center.dy) * k;
-        angle = pose.$2 * k;
+        // So weit kippen, dass die oberste Farbe gerade die Öffnung
+        // erreicht – je leerer das Glas, desto steiler.
+        final dir = rects[pour.to].center.dx >= rect.center.dx ? 1.0 : -1.0;
+        final full = before.tubes[i].length.toDouble();
+        final remaining = t < 0.3 ? full : max(full - flowed, 0.05);
+        final tiltFull =
+            TubePainter.pourAngle(w, h, state.capacity, remaining) + 0.05;
+        angle = dir * tiltFull * k;
+        // Drehpunkt: die untere Kante der Öffnung sitzt über dem Zielglas.
+        final lip = _pourMouthAt(rects[pour.to], w, dir);
+        final stroke = w * 0.07;
+        final corner = Offset(dir * (w / 2 - stroke), -h / 2);
+        final rotated = Offset(
+          corner.dx * cos(angle) - corner.dy * sin(angle),
+          corner.dx * sin(angle) + corner.dy * cos(angle),
+        );
+        final poseCenter = lip - rotated;
+        dx = (poseCenter.dx - rect.center.dx) * k;
+        dy = (poseCenter.dy - rect.center.dy) * k;
+        // Beim Kippen und Zurückstellen schwappt die Flüssigkeit.
+        wave = 0.9 * sin(pi * goRaw) + 0.7 * sin(pi * backRaw);
+        wavePhase = t * 22;
       } else {
         layers = _layersOf(before.tubes[i], add: (pour.color, flowed));
         complete = f >= 1 && state.isComplete(i);
@@ -367,6 +415,9 @@ class _LabGameScreenState extends State<LabGameScreen>
               symbols: widget.progress.symbols,
               complete: complete,
               selected: _game.selected == i,
+              tilt: angle,
+              wave: wave,
+              wavePhase: wavePhase,
             ),
           ),
         ),
@@ -402,18 +453,9 @@ class _LabGameScreenState extends State<LabGameScreen>
     return layers;
   }
 
-  /// Wohin das gießende Glas fährt (Mittelpunkt) und wie weit es kippt.
-  (Offset, double) _pourPose(Rect source, Rect target, double w, double h) {
-    final dir = target.center.dx >= source.center.dx ? 1.0 : -1.0;
-    final angle = dir * 1.85; // gut 105°: Öffnung zeigt nach unten
-    final mouth = _pourMouthAt(target, w, dir);
-    // Lage der Glasöffnung relativ zur Mitte nach dem Kippen.
-    final offset = Offset(h / 2 * sin(angle), -h / 2 * cos(angle));
-    return (mouth - offset, angle);
-  }
-
+  /// Wo die untere Kante der Glasöffnung beim Gießen sitzt.
   Offset _pourMouthAt(Rect target, double w, double dir) =>
-      Offset(target.center.dx - dir * w * 0.15, target.top - w * 0.9);
+      Offset(target.center.dx - dir * w * 0.1, target.top - w * 0.6);
 
   Offset _pourMouth(Rect source, Rect target, double w, double h) {
     final dir = target.center.dx >= source.center.dx ? 1.0 : -1.0;
@@ -514,18 +556,65 @@ class _StreamPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (t < 0.28 || t > 0.78) return;
-    // Strahl wächst am Anfang und reißt am Ende ab.
-    final grow = ((t - 0.28) / 0.06).clamp(0.0, 1.0);
-    final end = ((0.78 - t) / 0.06).clamp(0.0, 1.0);
+    if (t < 0.28 || t > 0.8) return;
+    // Strahl wächst am Anfang und reißt am Ende von oben her ab.
+    final grow = Curves.easeIn.transform(((t - 0.28) / 0.07).clamp(0.0, 1.0));
+    final end = ((0.8 - t) / 0.07).clamp(0.0, 1.0);
     final x = target.center.dx;
     final top = mouth.dy + (surface - mouth.dy) * (1 - end);
     final bottom = mouth.dy + (surface - mouth.dy) * grow;
-    final paint = Paint()
-      ..color = labColors[pour.color % labColors.length]
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(mouth.dx, top), Offset(x, bottom), paint);
+    final color = labColors[pour.color % labColors.length];
+
+    // Verjüngter, leicht zitternder Strahl (fällt schneller, wird dünner).
+    final path = Path();
+    const steps = 14;
+    final left = <Offset>[];
+    final right = <Offset>[];
+    for (var i = 0; i <= steps; i++) {
+      final k = i / steps;
+      final y = top + (bottom - top) * k;
+      final fall = (y - mouth.dy) / max(1, surface - mouth.dy);
+      final cx = mouth.dx +
+          (x - mouth.dx) * min(1, fall * 2.5) +
+          sin(t * 60 + k * 9) * width * 0.08 * fall;
+      final half = width * (0.55 - 0.2 * fall);
+      left.add(Offset(cx - half, y));
+      right.add(Offset(cx + half, y));
+    }
+    path.moveTo(left.first.dx, left.first.dy);
+    for (final p in left.skip(1)) {
+      path.lineTo(p.dx, p.dy);
+    }
+    for (final p in right.reversed) {
+      path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = color);
+    // Glanzlinie im Strahl
+    canvas.drawLine(
+      Offset(left.first.dx + width * 0.35, top),
+      Offset(x - width * 0.05, bottom),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.25)
+        ..strokeWidth = width * 0.12
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Kleine Spritzer, wo der Strahl auf die Oberfläche trifft.
+    if (grow >= 1) {
+      final drop = Paint()..color = color;
+      for (var i = 0; i < 4; i++) {
+        final phase = (t * 9 + i * 0.25) % 1.0;
+        final side = i.isEven ? -1.0 : 1.0;
+        final dx = side * width * (0.6 + 1.2 * phase);
+        final dy = -width * 1.6 * phase * (1 - phase) * 2;
+        canvas.drawCircle(
+          Offset(x + dx, surface + dy),
+          width * 0.16 * (1 - phase),
+          drop,
+        );
+      }
+    }
   }
 
   @override
