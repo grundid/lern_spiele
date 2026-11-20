@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import '../audio/sound_service.dart';
 import '../logic/levels.dart';
 import '../logic/progress_store.dart';
+import '../tierdoku/animal_select_screen.dart';
+import '../tierdoku/tierdoku_art.dart';
+import '../tierdoku/tierdoku_levels.dart';
+import '../tierdoku/tierdoku_progress.dart';
 import '../widgets/audio_toggles.dart';
 import '../wordsearch/word_level_screen.dart';
 import '../wordsearch/word_levels.dart';
@@ -42,11 +46,13 @@ class MainMenuScreen extends StatelessWidget {
     super.key,
     required this.store,
     required this.wordProgress,
+    required this.tierDokuProgress,
     required this.sound,
   });
 
   final ProgressStore store;
   final WordProgress wordProgress;
+  final TierDokuProgress tierDokuProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -68,6 +74,16 @@ class MainMenuScreen extends StatelessWidget {
         progress: '${wordProgress.totalStars} / ${wordLevels.length * 3}',
         open: () => WordLevelScreen(progress: wordProgress, sound: sound),
       ),
+      _GameEntry(
+        title: 'TierDoku',
+        description: 'Ein Tier pro Zeile, Spalte und Farbe!',
+        art: const TierDokuArt(),
+        colors: const [Color(0xFF66BB6A), Color(0xFF1E5A3C)],
+        progress:
+            '${tierDokuProgress.totalStars} / ${tierDokuLevels.length * 3}',
+        open: () =>
+            AnimalSelectScreen(progress: tierDokuProgress, sound: sound),
+      ),
     ];
   }
 
@@ -84,7 +100,8 @@ class MainMenuScreen extends StatelessWidget {
         ),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: Listenable.merge([store, wordProgress]),
+            listenable:
+                Listenable.merge([store, wordProgress, tierDokuProgress]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>
                   _buildLayout(context, constraints),

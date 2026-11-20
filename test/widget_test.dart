@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
 import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/main.dart';
+import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
 import 'package:ein_mal_eins/wordsearch/word_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,12 +11,14 @@ void main() {
     await tester.pumpWidget(EinMalEinsApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
     expect(find.text('Bald mehr Spiele'), findsOneWidget);
     expect(find.text('0 / 30'), findsOneWidget);
     expect(find.text('0 / 36'), findsOneWidget);
+    expect(find.text('0 / 45'), findsOneWidget);
 
     await tester.tap(find.text('Sternenflug'));
     await tester.pumpAndSettle();
@@ -33,6 +36,7 @@ void main() {
       EinMalEinsApp(
           store: ProgressStore.inMemory(),
           wordProgress: WordProgress.inMemory(),
+          tierDokuProgress: TierDokuProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -48,6 +52,7 @@ void main() {
       EinMalEinsApp(
           store: ProgressStore.inMemory(),
           wordProgress: WordProgress.inMemory(),
+          tierDokuProgress: TierDokuProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -64,6 +69,7 @@ void main() {
     await tester.pumpWidget(EinMalEinsApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -89,5 +95,31 @@ void main() {
     // Spiel verlassen, damit der Sekundentakt endet.
     await tester.tap(find.byTooltip('Zur Übersicht'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('TierDoku: Tier wählen, Level öffnen', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final progress = TierDokuProgress.inMemory();
+    await tester.pumpWidget(EinMalEinsApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: progress,
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('TierDoku'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wähle dein Tier!'), findsOneWidget);
+
+    await tester.tap(find.text('Fuchs'));
+    await tester.pumpAndSettle();
+    expect(progress.animal.label, 'Fuchs');
+    expect(find.text('TierDoku 🦊'), findsOneWidget);
+
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level 1'), findsOneWidget);
+    expect(find.text('🦊 0 von 5'), findsOneWidget);
   });
 }
