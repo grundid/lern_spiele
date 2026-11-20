@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'audio/sound_service.dart';
 import 'logic/progress_store.dart';
 import 'screens/main_menu_screen.dart';
+import 'farbenlabor/lab_progress.dart';
 import 'tierdoku/tierdoku_progress.dart';
 import 'wordsearch/word_progress.dart';
 
@@ -11,11 +12,13 @@ Future<void> main() async {
   final store = await ProgressStore.load();
   final wordProgress = await WordProgress.load();
   final tierDokuProgress = await TierDokuProgress.load();
+  final labProgress = await LabProgress.load();
   final sound = await SoundService.load();
   runApp(EinMalEinsApp(
     store: store,
     wordProgress: wordProgress,
     tierDokuProgress: tierDokuProgress,
+    labProgress: labProgress,
     sound: sound,
   ));
 }
@@ -26,12 +29,14 @@ class EinMalEinsApp extends StatelessWidget {
     required this.store,
     required this.wordProgress,
     required this.tierDokuProgress,
+    required this.labProgress,
     required this.sound,
   });
 
   final ProgressStore store;
   final WordProgress wordProgress;
   final TierDokuProgress tierDokuProgress;
+  final LabProgress labProgress;
   final SoundService sound;
 
   @override
@@ -50,6 +55,7 @@ class EinMalEinsApp extends StatelessWidget {
         store: store,
         wordProgress: wordProgress,
         tierDokuProgress: tierDokuProgress,
+        labProgress: labProgress,
         sound: sound,
       ),
     );

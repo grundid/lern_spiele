@@ -103,6 +103,22 @@ def level_done():
     return mix(*tracks)
 
 
+def pour():
+    # „Gluck-gluck“: drei kurze, aufsteigende Blubber-Töne
+    out = silence(0.42)
+    for k, (start, f0) in enumerate([(0.0, 260), (0.12, 330), (0.24, 420)]):
+        n = int(RATE * 0.12)
+        o = int(RATE * start)
+        phase = 0.0
+        for i in range(n):
+            t = i / RATE
+            freq = f0 * (1 + 1.6 * t / 0.12)
+            phase += 2 * math.pi * freq / RATE
+            env = min(1.0, t / 0.006) * math.exp(-28 * t)
+            out[o + i] += 0.5 * env * math.sin(phase)
+    return out
+
+
 def boost():
     # Aufsteigendes „Wusch“: gefiltertes Rauschen plus Ton, der nach oben gleitet
     rng = random.Random(7)
@@ -129,4 +145,5 @@ if __name__ == "__main__":
     write("star.wav", star())
     write("level_done.wav", level_done())
     write("boost.wav", boost())
+    write("pour.wav", pour())
     print("Sounds erzeugt in", os.path.normpath(OUT))

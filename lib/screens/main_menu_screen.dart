@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import '../audio/sound_service.dart';
 import '../logic/levels.dart';
 import '../logic/progress_store.dart';
+import '../farbenlabor/lab_art.dart';
+import '../farbenlabor/lab_level_screen.dart';
+import '../farbenlabor/lab_levels.dart';
+import '../farbenlabor/lab_progress.dart';
 import '../tierdoku/animal_select_screen.dart';
 import '../tierdoku/tierdoku_art.dart';
 import '../tierdoku/tierdoku_levels.dart';
@@ -47,12 +51,14 @@ class MainMenuScreen extends StatelessWidget {
     required this.store,
     required this.wordProgress,
     required this.tierDokuProgress,
+    required this.labProgress,
     required this.sound,
   });
 
   final ProgressStore store;
   final WordProgress wordProgress;
   final TierDokuProgress tierDokuProgress;
+  final LabProgress labProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -83,6 +89,14 @@ class MainMenuScreen extends StatelessWidget {
             '${tierDokuProgress.totalStars} / ${tierDokuLevels.length * 3}',
         open: () =>
             AnimalSelectScreen(progress: tierDokuProgress, sound: sound),
+      ),
+      _GameEntry(
+        title: 'Farbenlabor',
+        description: 'Gieße die Farben, bis jedes Glas nur eine hat!',
+        art: const LabArt(),
+        colors: const [Color(0xFF7E57C2), Color(0xFF2A1B5E)],
+        progress: '${labProgress.totalStars} / ${labLevels.length * 3}',
+        open: () => LabLevelScreen(progress: labProgress, sound: sound),
       ),
     ];
   }

@@ -1,6 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
 import 'package:ein_mal_eins/logic/progress_store.dart';
+import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
+import 'package:ein_mal_eins/farbenlabor/lab_progress.dart';
 import 'package:ein_mal_eins/main.dart';
 import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
 import 'package:ein_mal_eins/wordsearch/word_progress.dart';
@@ -12,6 +14,7 @@ void main() {
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
@@ -19,6 +22,7 @@ void main() {
     expect(find.text('0 / 30'), findsOneWidget);
     expect(find.text('0 / 36'), findsOneWidget);
     expect(find.text('0 / 45'), findsOneWidget);
+    expect(find.text('0 / 60'), findsOneWidget);
 
     await tester.tap(find.text('Sternenflug'));
     await tester.pumpAndSettle();
@@ -37,6 +41,7 @@ void main() {
           store: ProgressStore.inMemory(),
           wordProgress: WordProgress.inMemory(),
           tierDokuProgress: TierDokuProgress.inMemory(),
+          labProgress: LabProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -53,6 +58,7 @@ void main() {
           store: ProgressStore.inMemory(),
           wordProgress: WordProgress.inMemory(),
           tierDokuProgress: TierDokuProgress.inMemory(),
+          labProgress: LabProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -70,6 +76,7 @@ void main() {
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -106,6 +113,7 @@ void main() {
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: progress,
+      labProgress: LabProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -121,5 +129,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Level 1'), findsOneWidget);
     expect(find.text('🦊 0 von 5'), findsOneWidget);
+  });
+
+  testWidgets('Farbenlabor: Level öffnen, Glas wählen und gießen',
+      (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(EinMalEinsApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Farbenlabor'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 Farben'), findsNWidgets(2));
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level 1'), findsOneWidget);
+
+    // Erstes Glas antippen, dann ein leeres Glas als Ziel.
+    final level = labLevels.first.start;
+    final first = level.tubes.indexWhere((t) => t.isNotEmpty);
+    final empty = level.tubes.indexWhere((t) => t.isEmpty);
+    await tester.tap(find.byKey(ValueKey('tube-$first')));
+    await tester.pump();
+    await tester.tap(find.byKey(ValueKey('tube-$empty')));
+    await tester.pumpAndSettle();
+    // Der Zug lässt sich jetzt rückgängig machen.
+    final undo = find.widgetWithText(FilledButton, 'Zurück');
+    expect(tester.widget<FilledButton>(undo).onPressed, isNotNull);
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pumpAndSettle();
   });
 }

@@ -1,0 +1,533 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../audio/sound_service.dart';
+import 'lab_game.dart';
+import 'lab_levels.dart';
+import 'lab_progress.dart';
+import 'lab_state.dart';
+import 'tube_painter.dart';
+
+/// Spielbildschirm des Farbenlabors: Gläser antippen, um Farben umzugießen.
+class LabGameScreen extends StatefulWidget {
+  const LabGameScreen({
+    super.key,
+    required this.level,
+    required this.progress,
+    required this.sound,
+  });
+
+  final LabLevel level;
+  final LabProgress progress;
+  final SoundService sound;
+
+  @override
+  State<LabGameScreen> createState() => _LabGameScreenState();
+}
+
+class _LabGameScreenState extends State<LabGameScreen>
+    with TickerProviderStateMixin {
+  late LabGame _game;
+  late final AnimationController _pourCtrl;
+  late final AnimationController _shakeCtrl;
+  final List<Timer> _timers = [];
+
+  /// Laufender Gießvorgang und Zustand davor (für die Animation).
+  Pour? _pour;
+  LabState? _before;
+
+  bool get _animating => _pour != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _game = LabGame(widget.level);
+    _pourCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..addStatusListener((s) {
+        if (s == AnimationStatus.completed) _onPourDone();
+      });
+    _shakeCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+    widget.sound.music(on: true);
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _pourCtrl.dispose();
+    _shakeCtrl.dispose();
+    _game.dispose();
+    widget.sound.music(on: false);
+    super.dispose();
+  }
+
+  void _tap(int i) {
+    if (_animating) return;
+    final before = _game.state;
+    final (result, pour) = _game.tap(i);
+    final sound = widget.sound;
+    switch (result) {
+      case LabTapResult.selected:
+        sound.play(Sfx.aim);
+      case LabTapResult.invalid:
+        sound.play(Sfx.wrong);
+        _shakeCtrl.forward(from: 0);
+      case LabTapResult.poured:
+      case LabTapResult.solved:
+        sound.play(Sfx.pour);
+        setState(() {
+          _pour = pour;
+          _before = before;
+        });
+        _pourCtrl.forward(from: 0);
+      case LabTapResult.deselected:
+      case LabTapResult.ignored:
+        break;
+    }
+  }
+
+  void _onPourDone() {
+    final pour = _pour;
+    setState(() {
+      _pour = null;
+      _before = null;
+    });
+    if (pour == null) return;
+    final sound = widget.sound;
+    if (_game.isSolved) {
+      widget.progress.completeLevel(widget.level.number, _game.stars);
+      sound.music(on: false);
+      sound.play(Sfx.levelDone);
+      for (var i = 0; i < _game.stars; i++) {
+        _timers.add(Timer(
+          Duration(milliseconds: 1100 + i * 280),
+          () => sound.play(Sfx.star),
+        ));
+      }
+    } else if (_game.state.isComplete(pour.to)) {
+      sound.play(Sfx.star);
+    }
+  }
+
+  void _undo() {
+    if (_animating) return;
+    _game.undo();
+    widget.sound.play(Sfx.aim);
+  }
+
+  void _addTube() {
+    if (_animating) return;
+    _game.addTube();
+    widget.sound.play(Sfx.aim);
+  }
+
+  void _restart() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _timers.clear();
+    _pourCtrl.stop();
+    setState(() {
+      _pour = null;
+      _before = null;
+      _game.dispose();
+      _game = LabGame(widget.level);
+    });
+    widget.sound.music(on: true);
+  }
+
+  void _nextLevel() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => LabGameScreen(
+          level: labLevels[widget.level.number],
+          progress: widget.progress,
+          sound: widget.sound,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(gradient: labBackground),
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_game, widget.progress]),
+            builder: (context, _) => LayoutBuilder(
+              builder: (context, c) {
+                final unit = min(c.maxWidth, c.maxHeight) / 100;
+                return Stack(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.all(unit * 3),
+                      child: Column(
+                        children: [
+                          _buildToolbar(unit),
+                          SizedBox(height: unit * 2),
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, area) => _buildTubes(area),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_game.isSolved && !_animating) _buildSolved(c),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbar(double unit) {
+    Widget tool(IconData icon, String label, VoidCallback? onTap) => Padding(
+          padding: EdgeInsets.only(left: unit * 1.5),
+          child: FilledButton.tonalIcon(
+            onPressed: onTap,
+            icon: Icon(icon, size: unit * 4.5),
+            label: Text(
+              label,
+              style:
+                  TextStyle(fontSize: unit * 3.2, fontWeight: FontWeight.bold),
+            ),
+            style: FilledButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: unit * 2.5,
+                vertical: unit * 1.8,
+              ),
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Zur Übersicht',
+          iconSize: unit * 6,
+          color: Colors.white70,
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        SizedBox(width: unit),
+        Text(
+          'Level ${widget.level.number}',
+          style: TextStyle(
+            fontSize: unit * 6,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
+        ),
+        const Spacer(),
+        IconButton(
+          tooltip: widget.progress.symbols
+              ? 'Symbole ausblenden'
+              : 'Symbole einblenden',
+          iconSize: unit * 5.5,
+          color: widget.progress.symbols
+              ? const Color(0xFFFFE082)
+              : Colors.white54,
+          onPressed: () => widget.progress.symbols = !widget.progress.symbols,
+          icon: const Icon(Icons.category_rounded),
+        ),
+        tool(Icons.undo_rounded, 'Zurück', _game.canUndo ? _undo : null),
+        tool(Icons.refresh_rounded, 'Neu', _restart),
+        tool(Icons.add_rounded, 'Glas', _game.canAddTube ? _addTube : null),
+      ],
+    );
+  }
+
+  /// Ordnet die Gläser in einer oder zwei Reihen an und zeichnet sie.
+  Widget _buildTubes(BoxConstraints area) {
+    final state = _game.state;
+    final n = state.tubes.length;
+    final rows = n <= 7 ? 1 : 2;
+    final perRow = (n / rows).ceil();
+    // Glasbreite so wählen, dass alles passt.
+    final byWidth = area.maxWidth / (perRow * 1.9);
+    final byHeight = area.maxHeight / rows / (3.9 + 1.2);
+    final w = min(byWidth, byHeight).clamp(18.0, 90.0);
+    final h = w * 3.9;
+    final gapX = w * 0.9;
+    final rowH = area.maxHeight / rows;
+
+    final rects = <Rect>[];
+    for (var i = 0; i < n; i++) {
+      final row = i ~/ perRow;
+      final inRow = row == rows - 1 ? n - perRow * (rows - 1) : perRow;
+      final col = i % perRow;
+      final rowWidth = inRow * w + (inRow - 1) * gapX;
+      final x = (area.maxWidth - rowWidth) / 2 + col * (w + gapX);
+      final y = row * rowH + (rowH - h) / 2 + w * 0.4;
+      rects.add(Rect.fromLTWH(x, y, w, h));
+    }
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([_pourCtrl, _shakeCtrl]),
+      builder: (context, _) {
+        final pour = _pour;
+        final children = <Widget>[];
+        Widget? pouringTube;
+        for (var i = 0; i < n; i++) {
+          final tube = _tubeWidget(i, rects, w, h, pour);
+          if (pour != null && i == pour.from) {
+            pouringTube = tube;
+          } else {
+            children.add(tube);
+          }
+        }
+        if (pour != null) {
+          children.add(Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _StreamPainter(
+                  pour: pour,
+                  t: _pourCtrl.value,
+                  mouth: _pourMouth(rects[pour.from], rects[pour.to], w, h),
+                  target: rects[pour.to],
+                  surface: _surfaceY(rects[pour.to], w, h, pour),
+                  width: w * 0.2,
+                ),
+              ),
+            ),
+          ));
+        }
+        if (pouringTube != null) children.add(pouringTube);
+        return Stack(clipBehavior: Clip.none, children: children);
+      },
+    );
+  }
+
+  /// Ein Glas mit Position, Anheben, Wackeln und Gieß-Bewegung.
+  Widget _tubeWidget(int i, List<Rect> rects, double w, double h, Pour? pour) {
+    final rect = rects[i];
+    final state = _game.state;
+    var dx = 0.0;
+    var dy = 0.0;
+    var angle = 0.0;
+    var layers = _layersOf(state.tubes[i]);
+    var complete = state.isComplete(i);
+
+    if (_game.selected == i) dy = -w * 0.6;
+    if (_game.shaking == i && _shakeCtrl.isAnimating) {
+      final t = _shakeCtrl.value;
+      dx = sin(t * pi * 6) * w * 0.15 * (1 - t);
+    }
+
+    if (pour != null && (i == pour.from || i == pour.to)) {
+      final before = _before!;
+      final t = _pourCtrl.value;
+      final f = ((t - 0.3) / 0.45).clamp(0.0, 1.0);
+      final flowed = pour.amount * Curves.easeInOut.transform(f);
+      if (i == pour.from) {
+        layers = _layersOf(before.tubes[i], remove: flowed);
+        complete = false;
+        // Hinfahren (0–0.3), gießen (0.3–0.75), zurück (0.75–1).
+        final go = Curves.easeOut.transform((t / 0.3).clamp(0.0, 1.0));
+        final back = Curves.easeIn.transform(((t - 0.75) / 0.25).clamp(0, 1));
+        final k = go * (1 - back);
+        final pose = _pourPose(rect, rects[pour.to], w, h);
+        dx = (pose.$1.dx - rect.center.dx) * k;
+        dy = (pose.$1.dy - rect.center.dy) * k;
+        angle = pose.$2 * k;
+      } else {
+        layers = _layersOf(before.tubes[i], add: (pour.color, flowed));
+        complete = f >= 1 && state.isComplete(i);
+      }
+    }
+
+    return Positioned(
+      left: rect.left + dx,
+      top: rect.top + dy,
+      width: w,
+      height: h,
+      child: Transform.rotate(
+        angle: angle,
+        child: GestureDetector(
+          key: ValueKey('tube-$i'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _tap(i),
+          child: CustomPaint(
+            painter: TubePainter(
+              layers: layers,
+              capacity: state.capacity,
+              symbols: widget.progress.symbols,
+              complete: complete,
+              selected: _game.selected == i,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Schichten eines Glases, optional mit abgegossener oder hinzukommender
+  /// Menge (für die Animation).
+  List<Layer> _layersOf(List<int> tube,
+      {double remove = 0, (int, double)? add}) {
+    final layers = <Layer>[];
+    for (final c in tube) {
+      if (layers.isNotEmpty && layers.last.color == c) {
+        layers[layers.length - 1] = (color: c, amount: layers.last.amount + 1);
+      } else {
+        layers.add((color: c, amount: 1));
+      }
+    }
+    if (remove > 0 && layers.isNotEmpty) {
+      final last = layers.removeLast();
+      final left = last.amount - remove;
+      if (left > 0.001) layers.add((color: last.color, amount: left));
+    }
+    if (add != null && add.$2 > 0) {
+      if (layers.isNotEmpty && layers.last.color == add.$1) {
+        layers[layers.length - 1] =
+            (color: add.$1, amount: layers.last.amount + add.$2);
+      } else {
+        layers.add((color: add.$1, amount: add.$2));
+      }
+    }
+    return layers;
+  }
+
+  /// Wohin das gießende Glas fährt (Mittelpunkt) und wie weit es kippt.
+  (Offset, double) _pourPose(Rect source, Rect target, double w, double h) {
+    final dir = target.center.dx >= source.center.dx ? 1.0 : -1.0;
+    final angle = dir * 1.85; // gut 105°: Öffnung zeigt nach unten
+    final mouth = _pourMouthAt(target, w, dir);
+    // Lage der Glasöffnung relativ zur Mitte nach dem Kippen.
+    final offset = Offset(h / 2 * sin(angle), -h / 2 * cos(angle));
+    return (mouth - offset, angle);
+  }
+
+  Offset _pourMouthAt(Rect target, double w, double dir) =>
+      Offset(target.center.dx - dir * w * 0.15, target.top - w * 0.9);
+
+  Offset _pourMouth(Rect source, Rect target, double w, double h) {
+    final dir = target.center.dx >= source.center.dx ? 1.0 : -1.0;
+    return _pourMouthAt(target, w, dir);
+  }
+
+  /// Höhe der Flüssigkeitsoberfläche im Zielglas (für den Strahl).
+  double _surfaceY(Rect target, double w, double h, Pour pour) {
+    final before = _before!;
+    final stroke = w * 0.07;
+    final unit = (h - TubePainter.headroom(w) - stroke) / before.capacity;
+    final t = _pourCtrl.value;
+    final f = ((t - 0.3) / 0.45).clamp(0.0, 1.0);
+    final filled = before.tubes[pour.to].length +
+        pour.amount * Curves.easeInOut.transform(f);
+    return target.bottom - stroke - unit * filled;
+  }
+
+  Widget _buildSolved(BoxConstraints c) {
+    final unit = min(c.maxWidth, c.maxHeight) / 100;
+    final hasNext = widget.level.number < labLevels.length;
+    Widget button(String label, VoidCallback onTap) => Padding(
+          padding: EdgeInsets.symmetric(vertical: unit),
+          child: SizedBox(
+            width: unit * 45,
+            height: unit * 9,
+            child: FilledButton(
+              onPressed: onTap,
+              child: Text(
+                label,
+                style: TextStyle(
+                    fontSize: unit * 3.6, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        );
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black54,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Alles sortiert!',
+                style: TextStyle(
+                  fontSize: unit * 7,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+              SizedBox(height: unit * 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Icon(
+                      i < _game.stars ? Icons.star : Icons.star_border,
+                      color: Colors.amber,
+                      size: unit * 10,
+                    ),
+                ],
+              ),
+              SizedBox(height: unit),
+              Text(
+                '${_game.moves} Züge',
+                style: TextStyle(fontSize: unit * 3.6, color: Colors.white),
+              ),
+              SizedBox(height: unit * 3),
+              if (hasNext) button('Nächstes Level', _nextLevel),
+              button('Nochmal', _restart),
+              button('Zur Übersicht', () => Navigator.of(context).pop()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Der Flüssigkeitsstrahl von der Glasöffnung in das Zielglas.
+class _StreamPainter extends CustomPainter {
+  _StreamPainter({
+    required this.pour,
+    required this.t,
+    required this.mouth,
+    required this.target,
+    required this.surface,
+    required this.width,
+  });
+
+  final Pour pour;
+  final double t;
+  final Offset mouth;
+  final Rect target;
+  final double surface;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t < 0.28 || t > 0.78) return;
+    // Strahl wächst am Anfang und reißt am Ende ab.
+    final grow = ((t - 0.28) / 0.06).clamp(0.0, 1.0);
+    final end = ((0.78 - t) / 0.06).clamp(0.0, 1.0);
+    final x = target.center.dx;
+    final top = mouth.dy + (surface - mouth.dy) * (1 - end);
+    final bottom = mouth.dy + (surface - mouth.dy) * grow;
+    final paint = Paint()
+      ..color = labColors[pour.color % labColors.length]
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(mouth.dx, top), Offset(x, bottom), paint);
+  }
+
+  @override
+  bool shouldRepaint(_StreamPainter old) => true;
+}
