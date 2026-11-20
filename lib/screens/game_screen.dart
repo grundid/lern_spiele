@@ -1,0 +1,387 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../game/canyon_game.dart';
+import '../game/canyon_painter.dart';
+import '../logic/game_session.dart';
+
+/// Spielbildschirm: Schlucht, Aufgabe oben, Steuerung durch Tippen/Halten
+/// auf der linken oder rechten Bildschirmhälfte (oder Pfeiltasten).
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, required this.sessionBuilder});
+
+  final GameSession Function() sessionBuilder;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen>
+    with SingleTickerProviderStateMixin {
+  late CanyonGame _game;
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  final Map<int, int> _pointers = {};
+  final Set<LogicalKeyboardKey> _keys = {};
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _game = CanyonGame(widget.sessionBuilder());
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    _last = elapsed;
+    _game.update(dt);
+  }
+
+  void _updateSteer() {
+    var s = 0;
+    if (_pointers.containsValue(-1) ||
+        _keys.contains(LogicalKeyboardKey.arrowLeft)) {
+      s -= 1;
+    }
+    if (_pointers.containsValue(1) ||
+        _keys.contains(LogicalKeyboardKey.arrowRight)) {
+      s += 1;
+    }
+    _game.steer = s;
+  }
+
+  void _restart() {
+    setState(() {
+      _pointers.clear();
+      _game = CanyonGame(widget.sessionBuilder());
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _game.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            _keys.add(event.logicalKey);
+          } else if (event is KeyUpEvent) {
+            _keys.remove(event.logicalKey);
+          }
+          _updateSteer();
+          return KeyEventResult.handled;
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            int side(Offset p) => p.dx < constraints.maxWidth / 2 ? -1 : 1;
+            return Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) {
+                _pointers[e.pointer] = side(e.localPosition);
+                _updateSteer();
+              },
+              onPointerMove: (e) {
+                _pointers[e.pointer] = side(e.localPosition);
+                _updateSteer();
+              },
+              onPointerUp: (e) {
+                _pointers.remove(e.pointer);
+                _updateSteer();
+              },
+              onPointerCancel: (e) {
+                _pointers.remove(e.pointer);
+                _updateSteer();
+              },
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(painter: CanyonPainter(_game)),
+                  ),
+                  Positioned.fill(
+                    child: ListenableBuilder(
+                      listenable: _game,
+                      builder: (context, _) => _Hud(
+                        game: _game,
+                        onRestart: _restart,
+                        onExit: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Hud extends StatelessWidget {
+  const _Hud({
+    required this.game,
+    required this.onRestart,
+    required this.onExit,
+  });
+
+  final CanyonGame game;
+  final VoidCallback onRestart;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) {
+    final gate = game.gate;
+    final feedback = game.feedback;
+    return Stack(
+      children: [
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _RoundButton(icon: Icons.pause, onTap: game.pause),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _TaskCard(
+                            text: gate == null
+                                ? ' '
+                                : '${gate.task.label} = ?',
+                          ),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              value: game.session.progress,
+                              minHeight: 12,
+                              backgroundColor: Colors.white24,
+                              color: Colors.amber,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 72),
+                  ],
+                ),
+                const Spacer(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _SteerHint(icon: Icons.arrow_back_rounded, active: game.steer < 0),
+                    _SteerHint(icon: Icons.arrow_forward_rounded, active: game.steer > 0),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (feedback != null)
+          Align(
+            alignment: const Alignment(0, -0.35),
+            child: _FeedbackBubble(feedback: feedback),
+          ),
+        if (game.phase == GamePhase.paused)
+          _Overlay(
+            title: 'Pause',
+            children: [
+              _MenuButton(label: 'Weiterfliegen', onTap: game.resume),
+              _MenuButton(label: 'Beenden', onTap: onExit),
+            ],
+          ),
+        if (game.phase == GamePhase.finished)
+          _Overlay(
+            title: game.session is LevelSession
+                ? 'Level geschafft!'
+                : 'Training beendet!',
+            children: [
+              if (game.session is LevelSession)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Icon(
+                        i < game.session.stars ? Icons.star : Icons.star_border,
+                        color: Colors.amber,
+                        size: 56,
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'Richtig: ${game.session.correctCount}   '
+                'Falsch: ${game.session.wrongCount}',
+                style: const TextStyle(fontSize: 22, color: Colors.white),
+              ),
+              const SizedBox(height: 16),
+              _MenuButton(label: 'Nochmal', onTap: onRestart),
+              _MenuButton(label: 'Zur Übersicht', onTap: onExit),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _TaskCard extends StatelessWidget {
+  const _TaskCard({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white24, width: 2),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 48,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+class _FeedbackBubble extends StatelessWidget {
+  const _FeedbackBubble({required this.feedback});
+  final AnswerFeedback feedback;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = feedback.correct ? Colors.green : Colors.redAccent;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Text(
+        feedback.correct ? feedback.text : 'Fast! ${feedback.text}',
+        style: const TextStyle(
+          fontSize: 40,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+class _SteerHint extends StatelessWidget {
+  const _SteerHint({required this.icon, required this.active});
+  final IconData icon;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: 96,
+      height: 96,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: active ? 0.4 : 0.15),
+      ),
+      child: Icon(icon, size: 56, color: Colors.white),
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black45,
+      shape: const CircleBorder(),
+      child: IconButton(
+        iconSize: 36,
+        color: Colors.white,
+        icon: Icon(icon),
+        onPressed: onTap,
+      ),
+    );
+  }
+}
+
+class _Overlay extends StatelessWidget {
+  const _Overlay({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black54,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 52,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...children,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuButton extends StatelessWidget {
+  const _MenuButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SizedBox(
+        width: 300,
+        height: 64,
+        child: FilledButton(
+          onPressed: onTap,
+          style: FilledButton.styleFrom(
+            textStyle:
+                const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+          ),
+          child: Text(label),
+        ),
+      ),
+    );
+  }
+}

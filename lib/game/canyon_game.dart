@@ -1,0 +1,162 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../logic/game_session.dart';
+import '../logic/math_task.dart';
+
+/// Ein Tor mit Ringen: eine Aufgabe und 2–3 Antworten nebeneinander.
+class Gate {
+  Gate({required this.task, required this.options, required this.z});
+
+  final MathTask task;
+  final List<int> options;
+
+  /// Entfernung vor dem Raumschiff (Welteinheiten).
+  double z;
+
+  /// Seitliche Position der Ringe relativ zur Schluchtmitte.
+  List<double> get laneOffsets =>
+      options.length == 2 ? const [-0.75, 0.75] : const [-0.95, 0.0, 0.95];
+}
+
+enum GamePhase { running, paused, finished }
+
+class AnswerFeedback {
+  const AnswerFeedback({required this.correct, required this.text});
+  final bool correct;
+  final String text;
+}
+
+/// Spielzustand und -logik (unabhängig vom Zeichnen).
+class CanyonGame extends ChangeNotifier {
+  CanyonGame(this.session, {Random? random}) : _rng = random ?? Random();
+
+  final GameSession session;
+  final Random _rng;
+
+  /// Fluggeschwindigkeit in Welteinheiten pro Sekunde.
+  static const double speed = 10;
+
+  /// Entfernung, in der ein neues Tor auftaucht (≈ 6 s Bedenkzeit).
+  static const double spawnDistance = 62;
+
+  /// Abstand Kamera → Raumschiff.
+  static const double shipZ = 4;
+  static const double maxLateral = 1.3;
+  static const double canyonHalfWidth = 1.7;
+
+  static const _praise = [
+    'Super!',
+    'Klasse!',
+    'Richtig!',
+    'Toll gemacht!',
+    'Spitze!',
+    'Genau!',
+  ];
+
+  GamePhase phase = GamePhase.running;
+  double distance = 0;
+  double time = 0;
+  double shipLateral = 0;
+  double lateralVelocity = 0;
+
+  /// -1 = links, 0 = geradeaus, 1 = rechts.
+  int steer = 0;
+
+  Gate? gate;
+  AnswerFeedback? feedback;
+  double _feedbackTimer = 0;
+  double _spawnDelay = 1.0;
+
+  /// Verlauf der Schlucht (Kurven) abhängig von der Strecke.
+  static double centerX(double d) =>
+      1.6 * sin(d * 0.017) + 0.7 * sin(d * 0.043 + 0.8);
+
+  /// Bodenhöhe der Schlucht – die Flughöhe folgt automatisch.
+  static double floorY(double d) =>
+      1.3 * sin(d * 0.02) + 0.6 * sin(d * 0.055 + 1.3);
+
+  static double flightY(double d) => floorY(d) + 1.1;
+
+  double get shipD => distance + shipZ;
+  double get shipWorldX => centerX(shipD) + shipLateral;
+
+  void update(double dt) {
+    if (phase != GamePhase.running) return;
+    time += dt;
+    distance += speed * dt;
+
+    final target = steer * 2.8;
+    lateralVelocity += (target - lateralVelocity) * min(1.0, dt * 10);
+    shipLateral += lateralVelocity * dt;
+    if (shipLateral.abs() > maxLateral) {
+      shipLateral = shipLateral.sign * maxLateral;
+      lateralVelocity = 0;
+    }
+
+    if (_feedbackTimer > 0) {
+      _feedbackTimer -= dt;
+      if (_feedbackTimer <= 0) feedback = null;
+    }
+
+    final g = gate;
+    if (g == null) {
+      _spawnDelay -= dt;
+      if (_spawnDelay <= 0) _spawnGate();
+    } else {
+      g.z -= speed * dt;
+      if (g.z <= 0) _passGate(g);
+    }
+    notifyListeners();
+  }
+
+  void pause() {
+    if (phase != GamePhase.running) return;
+    phase = GamePhase.paused;
+    notifyListeners();
+  }
+
+  void resume() {
+    if (phase != GamePhase.paused) return;
+    phase = GamePhase.running;
+    notifyListeners();
+  }
+
+  void _spawnGate() {
+    final task = session.nextTask();
+    if (task == null) {
+      phase = GamePhase.finished;
+      session.onFinished();
+      return;
+    }
+    gate = Gate(
+      task: task,
+      options: buildAnswerOptions(task, session.optionCount, _rng),
+      z: spawnDistance,
+    );
+  }
+
+  void _passGate(Gate g) {
+    // Der nächstgelegene Ring zählt – Danebenfliegen gibt es nicht.
+    final offsets = g.laneOffsets;
+    var best = 0;
+    for (var i = 1; i < offsets.length; i++) {
+      if ((shipLateral - offsets[i]).abs() <
+          (shipLateral - offsets[best]).abs()) {
+        best = i;
+      }
+    }
+    final correct = g.options[best] == g.task.result;
+    session.answer(g.task, correct: correct);
+    feedback = AnswerFeedback(
+      correct: correct,
+      text: correct
+          ? _praise[_rng.nextInt(_praise.length)]
+          : '${g.task.label} = ${g.task.result}',
+    );
+    _feedbackTimer = correct ? 1.2 : 2.8;
+    gate = null;
+    _spawnDelay = correct ? 0.3 : 1.6;
+  }
+}
