@@ -103,6 +103,25 @@ def level_done():
     return mix(*tracks)
 
 
+def boost():
+    # Aufsteigendes „Wusch“: gefiltertes Rauschen plus Ton, der nach oben gleitet
+    rng = random.Random(7)
+    out = []
+    seconds = 0.6
+    lp = 0.0
+    phase = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        x = t / seconds
+        cutoff = 0.03 + 0.25 * x
+        lp += cutoff * (rng.uniform(-1, 1) - lp)
+        freq = 180 + 520 * x * x
+        phase += 2 * math.pi * freq / RATE
+        env = min(1.0, t / 0.05) * (1 - x) ** 1.5
+        out.append(env * (1.4 * lp + 0.25 * math.sin(phase)))
+    return out
+
+
 def engine():
     # Nahtlose 2-s-Schleife: alle Frequenzen haben ganzzahlig viele
     # Perioden in 2 s, das Rauschen wird am Ende in den Anfang überblendet.
@@ -137,5 +156,6 @@ if __name__ == "__main__":
     write("aim.wav", aim())
     write("star.wav", star())
     write("level_done.wav", level_done())
+    write("boost.wav", boost())
     write("engine.wav", engine())
     print("Sounds erzeugt in", os.path.normpath(OUT))

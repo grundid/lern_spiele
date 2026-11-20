@@ -226,8 +226,9 @@ class CanyonPainter extends CustomPainter {
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.1);
     for (final ex in [-28.0, 28.0]) {
       canvas.drawCircle(p(ex, 60 * flicker), 16 * k, glow);
-      final outer = 40 + 70 * flicker;
-      final inner = 40 + 40 * flicker;
+      final boost = game.boosting ? 2.2 : 1.0;
+      final outer = 40 + 70 * flicker * boost;
+      final inner = 40 + 40 * flicker * boost;
       final sign = ex.sign;
       canvas.drawPath(
         poly([p(ex - 12 * sign, 40), p(ex, outer), p(ex + 12 * sign, 40)]),

@@ -54,6 +54,8 @@ class _GameScreenState extends State<GameScreen>
         sound.play(Sfx.wrong);
       case GameEvent.aimChanged:
         sound.play(Sfx.aim);
+      case GameEvent.boost:
+        sound.play(Sfx.boost);
       case GameEvent.finished:
         sound.play(Sfx.levelDone);
         // Ein „Pling“ pro Stern nach der Fanfare.
@@ -80,7 +82,7 @@ class _GameScreenState extends State<GameScreen>
     _game.update(dt);
     widget.sound.engine(
       on: _game.phase == GamePhase.running,
-      intensity: _game.lateralVelocity.abs() / 2.8,
+      intensity: _game.boosting ? 1 : _game.lateralVelocity.abs() / 2.8,
     );
   }
 
@@ -125,6 +127,10 @@ class _GameScreenState extends State<GameScreen>
         onKeyEvent: (node, event) {
           if (event is KeyDownEvent) {
             _keys.add(event.logicalKey);
+            if (event.logicalKey == LogicalKeyboardKey.space ||
+                event.logicalKey == LogicalKeyboardKey.arrowUp) {
+              _game.boost();
+            }
           } else if (event is KeyUpEvent) {
             _keys.remove(event.logicalKey);
           }
@@ -134,7 +140,7 @@ class _GameScreenState extends State<GameScreen>
         child: LayoutBuilder(
           builder: (context, constraints) {
             int side(Offset p) => p.dx < constraints.maxWidth / 2 ? -1 : 1;
-            return Listener(
+            final steering = Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 _pointers[e.pointer] = side(e.localPosition);
@@ -170,7 +176,95 @@ class _GameScreenState extends State<GameScreen>
                 ],
               ),
             );
+            // Der Boost-Knopf liegt über der Lenkfläche, damit ein Tippen
+            // darauf nicht gleichzeitig lenkt.
+            return Stack(
+              children: [
+                Positioned.fill(child: steering),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Center(
+                        child: ListenableBuilder(
+                          listenable: _game,
+                          builder: (context, _) => _BoostButton(game: _game),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Großer Knopf unten in der Mitte: legt die anvisierte Antwort fest und
+/// fliegt schnell durch den Ring.
+class _BoostButton extends StatelessWidget {
+  const _BoostButton({required this.game});
+  final CanyonGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = game.canBoost;
+    final active = game.boosting;
+    final visible = enabled || active;
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 150),
+      opacity: visible ? 1 : 0,
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: Semantics(
+          button: true,
+          label: 'Boost',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => game.boost(),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 200,
+              height: 96,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(48),
+                gradient: LinearGradient(
+                  colors: active
+                      ? const [Color(0xFFFF5722), Color(0xFFFFB300)]
+                      : const [Color(0xFFFFB300), Color(0xFFFFD54F)],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFFB300)
+                        .withValues(alpha: active ? 0.8 : 0.4),
+                    blurRadius: active ? 32 : 16,
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.rocket_launch_rounded,
+                      size: 44, color: Color(0xFF3E2723)),
+                  SizedBox(width: 10),
+                  Text(
+                    'Boost',
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF3E2723),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

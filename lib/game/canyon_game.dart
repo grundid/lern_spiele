@@ -23,7 +23,7 @@ class Gate {
 enum GamePhase { running, paused, finished }
 
 /// Ereignisse, auf die z. B. die Sound-Ausgabe reagiert.
-enum GameEvent { correct, wrong, aimChanged, finished }
+enum GameEvent { correct, wrong, aimChanged, boost, finished }
 
 class AnswerFeedback {
   const AnswerFeedback({required this.correct, required this.text});
@@ -40,6 +40,9 @@ class CanyonGame extends ChangeNotifier {
 
   /// Fluggeschwindigkeit in Welteinheiten pro Sekunde.
   static const double speed = 10;
+
+  /// Geschwindigkeitsfaktor beim Boost.
+  static const double boostFactor = 4;
 
   /// Entfernung, in der ein neues Tor auftaucht (≈ 6 s Bedenkzeit).
   static const double spawnDistance = 62;
@@ -67,12 +70,17 @@ class CanyonGame extends ChangeNotifier {
   /// -1 = links, 0 = geradeaus, 1 = rechts.
   int steer = 0;
 
+  /// Boost aktiv: Der anvisierte Ring ist festgelegt, das Schiff fliegt
+  /// schneller und zentriert sich selbst im Ring.
+  bool boosting = false;
+
   Gate? gate;
   AnswerFeedback? feedback;
 
   /// Wird bei Spielereignissen aufgerufen (Treffer, Fehler, Zielwechsel …).
   void Function(GameEvent event)? onEvent;
   int? _lastAim;
+  int? _boostLane;
   double _feedbackTimer = 0;
   double _spawnDelay = 1.0;
 
@@ -92,11 +100,21 @@ class CanyonGame extends ChangeNotifier {
   void update(double dt) {
     if (phase != GamePhase.running) return;
     time += dt;
-    distance += speed * dt;
+    final v = currentSpeed;
+    distance += v * dt;
 
-    final target = steer * 2.8;
-    lateralVelocity += (target - lateralVelocity) * min(1.0, dt * 10);
-    shipLateral += lateralVelocity * dt;
+    if (boosting) {
+      // Sanft in die Mitte des gewählten Rings gleiten.
+      final g = gate!;
+      final target = g.laneOffsets[_boostLane!];
+      final before = shipLateral;
+      shipLateral += (target - shipLateral) * min(1.0, dt * 8);
+      lateralVelocity = dt > 0 ? (shipLateral - before) / dt : 0;
+    } else {
+      final target = steer * 2.8;
+      lateralVelocity += (target - lateralVelocity) * min(1.0, dt * 10);
+      shipLateral += lateralVelocity * dt;
+    }
     if (shipLateral.abs() > maxLateral) {
       shipLateral = shipLateral.sign * maxLateral;
       lateralVelocity = 0;
@@ -112,7 +130,7 @@ class CanyonGame extends ChangeNotifier {
       _spawnDelay -= dt;
       if (_spawnDelay <= 0) _spawnGate();
     } else {
-      g.z -= speed * dt;
+      g.z -= v * dt;
       final aim = aimedLane;
       if (aim != _lastAim) {
         _lastAim = aim;
@@ -120,6 +138,20 @@ class CanyonGame extends ChangeNotifier {
       }
       if (g.z <= 0) _passGate(g);
     }
+    notifyListeners();
+  }
+
+  double get currentSpeed => boosting ? speed * boostFactor : speed;
+
+  /// Boost ist möglich, sobald ein Tor da ist und noch nicht geboostet wird.
+  bool get canBoost => phase == GamePhase.running && gate != null && !boosting;
+
+  /// Legt den anvisierten Ring als Antwort fest und fliegt schnell hindurch.
+  void boost() {
+    if (!canBoost) return;
+    _boostLane = aimedLane;
+    boosting = true;
+    onEvent?.call(GameEvent.boost);
     notifyListeners();
   }
 
@@ -157,6 +189,7 @@ class CanyonGame extends ChangeNotifier {
   int? get aimedLane {
     final g = gate;
     if (g == null) return null;
+    if (boosting) return _boostLane;
     final offsets = g.laneOffsets;
     var best = 0;
     for (var i = 1; i < offsets.length; i++) {
@@ -181,6 +214,8 @@ class CanyonGame extends ChangeNotifier {
     );
     _feedbackTimer = correct ? 1.2 : 2.8;
     gate = null;
+    boosting = false;
+    _boostLane = null;
     _spawnDelay = correct ? 0.3 : 1.6;
   }
 }

@@ -11,6 +11,7 @@ enum Sfx {
   wrong('wrong.wav', 0.8),
   aim('aim.wav', 0.5),
   star('star.wav', 0.8),
+  boost('boost.wav', 0.8),
   levelDone('level_done.wav', 0.9);
 
   const Sfx(this.file, this.volume);

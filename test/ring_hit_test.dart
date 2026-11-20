@@ -101,4 +101,39 @@ void main() {
         session.answers.single ? GameEvent.correct : GameEvent.wrong);
     expect(events.where((e) => e == GameEvent.aimChanged), hasLength(1));
   });
+
+  test('Boost fliegt schneller durch den gewählten Ring', () {
+    for (var seed = 0; seed < 20; seed++) {
+      for (final lateral in [-1.2, -0.5, 0.3, 0.7]) {
+        final session = _FakeSession(3);
+        final game = CanyonGame(session, random: Random(seed));
+        final events = <GameEvent>[];
+        game.onEvent = events.add;
+        expect(game.canBoost, isFalse);
+        while (game.gate == null) {
+          game.update(1 / 60);
+        }
+        game.shipLateral = lateral;
+        game.update(1 / 60);
+        final chosen = game.gate!.options[game.aimedLane!];
+        expect(game.canBoost, isTrue);
+        events.clear();
+        game.boost();
+        expect(game.boosting, isTrue);
+        expect(events, [GameEvent.boost]);
+        // Lenken während des Boosts ändert die Wahl nicht.
+        game.steer = lateral < 0 ? 1 : -1;
+        var frames = 0;
+        while (session.answers.isEmpty) {
+          game.update(1 / 60);
+          frames++;
+        }
+        // Ohne Boost dauert es ~6 s (≈ 370 Frames).
+        expect(frames, lessThan(100));
+        expect(session.answers.single, chosen == 21);
+        expect(game.boosting, isFalse);
+        expect(events.where((e) => e == GameEvent.aimChanged), isEmpty);
+      }
+    }
+  });
 }
