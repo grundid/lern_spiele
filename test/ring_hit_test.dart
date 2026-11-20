@@ -90,10 +90,10 @@ void main() {
     while (game.gate == null) {
       game.update(1 / 60);
     }
-    expect(events, isEmpty);
+    expect(events, [GameEvent.taskShown]);
     game.shipLateral = 0.95; // auf den rechten Ring wechseln
     game.update(1 / 60);
-    expect(events, [GameEvent.aimChanged]);
+    expect(events, [GameEvent.taskShown, GameEvent.aimChanged]);
     while (session.answers.isEmpty) {
       game.update(1 / 60);
     }
@@ -135,5 +135,19 @@ void main() {
         expect(events.where((e) => e == GameEvent.aimChanged), isEmpty);
       }
     }
+  });
+
+  test('Vorlesetexte sagen „mal“ statt „×“', () {
+    expect(const MathTask(3, 7).spokenQuestion, '3 mal 7?');
+    expect(const MathTask(3, 7).spokenSolution, '3 mal 7 ist 21.');
+  });
+
+  test('Nach dem Tor ist die beantwortete Aufgabe bekannt', () {
+    final session = _FakeSession(2);
+    final game = CanyonGame(session, random: Random(2));
+    while (session.answers.isEmpty) {
+      game.update(1 / 60);
+    }
+    expect(game.lastTask, const MathTask(3, 7));
   });
 }

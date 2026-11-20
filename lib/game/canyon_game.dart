@@ -23,7 +23,7 @@ class Gate {
 enum GamePhase { running, paused, finished }
 
 /// Ereignisse, auf die z. B. die Sound-Ausgabe reagiert.
-enum GameEvent { correct, wrong, aimChanged, boost, finished }
+enum GameEvent { taskShown, correct, wrong, aimChanged, boost, finished }
 
 class AnswerFeedback {
   const AnswerFeedback({required this.correct, required this.text});
@@ -76,6 +76,9 @@ class CanyonGame extends ChangeNotifier {
 
   Gate? gate;
   AnswerFeedback? feedback;
+
+  /// Die zuletzt beantwortete Aufgabe.
+  MathTask? lastTask;
 
   /// Wird bei Spielereignissen aufgerufen (Treffer, Fehler, Zielwechsel …).
   void Function(GameEvent event)? onEvent;
@@ -181,6 +184,7 @@ class CanyonGame extends ChangeNotifier {
       z: spawnDistance,
     );
     _lastAim = aimedLane;
+    onEvent?.call(GameEvent.taskShown);
   }
 
   /// Index des Rings, auf den das Raumschiff gerade zielt: der Ring, dessen
@@ -204,6 +208,7 @@ class CanyonGame extends ChangeNotifier {
   void _passGate(Gate g) {
     // Der anvisierte Ring zählt – Danebenfliegen gibt es nicht.
     final correct = g.options[aimedLane!] == g.task.result;
+    lastTask = g.task;
     session.answer(g.task, correct: correct);
     onEvent?.call(correct ? GameEvent.correct : GameEvent.wrong);
     feedback = AnswerFeedback(

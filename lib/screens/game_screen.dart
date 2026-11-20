@@ -34,6 +34,7 @@ class _GameScreenState extends State<GameScreen>
   final Set<LogicalKeyboardKey> _keys = {};
   final FocusNode _focus = FocusNode();
   final List<Timer> _soundTimers = [];
+  final GlobalKey _taskCardKey = GlobalKey();
 
   @override
   void initState() {
@@ -48,10 +49,21 @@ class _GameScreenState extends State<GameScreen>
   void _onGameEvent(GameEvent event) {
     final sound = widget.sound;
     switch (event) {
+      case GameEvent.taskShown:
+        // Hinten anstellen, damit eine gerade vorgelesene Lösung nicht
+        // abgeschnitten wird.
+        sound.say(_game.gate!.task.spokenQuestion);
       case GameEvent.correct:
         sound.play(Sfx.correct);
       case GameEvent.wrong:
         sound.play(Sfx.wrong);
+        final task = _game.lastTask;
+        if (task != null) {
+          _soundTimers.add(Timer(
+            const Duration(milliseconds: 400),
+            () => sound.say(task.spokenSolution, interrupt: true),
+          ));
+        }
       case GameEvent.aimChanged:
         sound.play(Sfx.aim);
       case GameEvent.boost:
@@ -99,6 +111,19 @@ class _GameScreenState extends State<GameScreen>
     _game.steer = s;
   }
 
+  bool _hitsTaskCard(Offset globalPosition) {
+    final box = _taskCardKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    final local = box.globalToLocal(globalPosition);
+    return (Offset.zero & box.size).contains(local);
+  }
+
+  void _repeatTask() {
+    final gate = _game.gate;
+    if (gate == null) return;
+    widget.sound.say(gate.task.spokenQuestion, interrupt: true);
+  }
+
   void _restart() {
     setState(() {
       _pointers.clear();
@@ -112,6 +137,7 @@ class _GameScreenState extends State<GameScreen>
     _ticker.dispose();
     _cancelSoundTimers();
     widget.sound.engine(on: false);
+    widget.sound.stopSpeaking();
     _game.dispose();
     _focus.dispose();
     super.dispose();
@@ -143,10 +169,13 @@ class _GameScreenState extends State<GameScreen>
             final steering = Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
+                // Antippen der Aufgabe liest sie vor und lenkt nicht.
+                if (_hitsTaskCard(e.position)) return;
                 _pointers[e.pointer] = side(e.localPosition);
                 _updateSteer();
               },
               onPointerMove: (e) {
+                if (!_pointers.containsKey(e.pointer)) return;
                 _pointers[e.pointer] = side(e.localPosition);
                 _updateSteer();
               },
@@ -168,6 +197,8 @@ class _GameScreenState extends State<GameScreen>
                       listenable: _game,
                       builder: (context, _) => _Hud(
                         game: _game,
+                        taskCardKey: _taskCardKey,
+                        onRepeatTask: _repeatTask,
                         onRestart: _restart,
                         onExit: () => Navigator.of(context).pop(),
                       ),
@@ -274,11 +305,15 @@ class _BoostButton extends StatelessWidget {
 class _Hud extends StatelessWidget {
   const _Hud({
     required this.game,
+    required this.taskCardKey,
+    required this.onRepeatTask,
     required this.onRestart,
     required this.onExit,
   });
 
   final CanyonGame game;
+  final GlobalKey taskCardKey;
+  final VoidCallback onRepeatTask;
   final VoidCallback onRestart;
   final VoidCallback onExit;
 
@@ -301,8 +336,14 @@ class _Hud extends StatelessWidget {
                     Expanded(
                       child: Column(
                         children: [
-                          _TaskCard(
-                            text: gate == null ? ' ' : '${gate.task.label} = ?',
+                          GestureDetector(
+                            key: taskCardKey,
+                            onTap: onRepeatTask,
+                            child: _TaskCard(
+                              text:
+                                  gate == null ? ' ' : '${gate.task.label} = ?',
+                              speakable: gate != null,
+                            ),
                           ),
                           const SizedBox(height: 10),
                           ClipRRect(
@@ -383,8 +424,9 @@ class _Hud extends StatelessWidget {
 }
 
 class _TaskCard extends StatelessWidget {
-  const _TaskCard({required this.text});
+  const _TaskCard({required this.text, required this.speakable});
   final String text;
+  final bool speakable;
 
   @override
   Widget build(BuildContext context) {
@@ -395,13 +437,23 @@ class _TaskCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white24, width: 2),
       ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 48,
-          fontWeight: FontWeight.w900,
-          color: Colors.white,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 48,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+          if (speakable) ...[
+            const SizedBox(width: 14),
+            const Icon(Icons.volume_up_rounded,
+                size: 36, color: Colors.white54),
+          ],
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Kurze Sound-Effekte des Spiels (Dateien in assets/sounds/, erzeugt mit
@@ -19,8 +20,8 @@ enum Sfx {
   final double volume;
 }
 
-/// Spielt Sound-Effekte und das Triebwerksbrummen ab und merkt sich, ob der
-/// Ton stummgeschaltet ist.
+/// Spielt Sound-Effekte und das Triebwerksbrummen ab, liest Aufgaben vor
+/// und merkt sich, ob der Ton stummgeschaltet ist.
 ///
 /// Die Sounds richten sich nach dem Stummschalter des Geräts und laufen
 /// neben anderer Musik (z. B. aus einer anderen App) mit.
@@ -40,6 +41,7 @@ class SoundService extends ChangeNotifier {
 
   final Map<Sfx, AudioPool> _pools = {};
   AudioPlayer? _engine;
+  FlutterTts? _tts;
   bool _engineWanted = false;
   bool _engineRunning = false;
   double _engineVolume = _engineBase;
@@ -75,6 +77,49 @@ class SoundService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Sounds konnten nicht geladen werden: $e');
     }
+    await _initSpeech();
+  }
+
+  Future<void> _initSpeech() async {
+    try {
+      final tts = FlutterTts();
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await tts.setSharedInstance(true);
+        await tts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.ambient,
+          [IosTextToSpeechAudioCategoryOptions.mixWithOthers],
+        );
+      }
+      await tts.setLanguage('de-DE');
+      await tts.setSpeechRate(0.45);
+      await tts.awaitSpeakCompletion(false);
+      final voice = await _bestGermanVoice(tts);
+      if (voice != null) await tts.setVoice(voice);
+      _tts = tts;
+    } catch (e) {
+      debugPrint('Sprachausgabe nicht verfügbar: $e');
+    }
+  }
+
+  /// Die beste installierte deutsche Stimme (Premium > Erweitert > Standard).
+  static Future<Map<String, String>?> _bestGermanVoice(FlutterTts tts) async {
+    const rank = {'premium': 2.0, 'enhanced': 1.0};
+    final voices = (await tts.getVoices as List?) ?? const [];
+    Map<String, String>? best;
+    var bestScore = -1.0;
+    for (final v in voices) {
+      if (v is! Map) continue;
+      final locale = '${v['locale']}';
+      if (!locale.toLowerCase().startsWith('de')) continue;
+      // Qualität zählt zuerst, bei Gleichstand lieber Deutschland als
+      // Österreich/Schweiz.
+      final score = (rank[v['quality']] ?? 0) + (locale == 'de-DE' ? 0.5 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = {'name': '${v['name']}', 'locale': locale};
+      }
+    }
+    return best;
   }
 
   bool get muted => _muted;
@@ -82,6 +127,7 @@ class SoundService extends ChangeNotifier {
   set muted(bool value) {
     if (value == _muted) return;
     _muted = value;
+    if (value) _tts?.stop();
     _prefs?.setBool(_mutedKey, value);
     _syncEngine();
     notifyListeners();
@@ -93,6 +139,18 @@ class SoundService extends ChangeNotifier {
     if (!enabled || _muted) return;
     _pools[sfx]?.start(volume: sfx.volume);
   }
+
+  /// Liest [text] vor. Mit [interrupt] wird laufendes Vorlesen abgebrochen,
+  /// sonst kommt der Text danach an die Reihe.
+  void say(String text, {bool interrupt = false}) {
+    final tts = _tts;
+    if (!enabled || _muted || tts == null) return;
+    if (interrupt) tts.stop();
+    tts.speak(text);
+  }
+
+  /// Bricht das Vorlesen ab (z. B. beim Verlassen des Spiels).
+  void stopSpeaking() => _tts?.stop();
 
   /// Triebwerk an/aus; [intensity] (0–1) macht es beim Lenken lauter.
   void engine({required bool on, double intensity = 0}) {

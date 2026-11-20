@@ -15,6 +15,10 @@ class MathTask {
 
   String get label => '$a × $b';
 
+  /// Zum Vorlesen: „mal“ statt „×“, damit die Stimme nicht „x“ sagt.
+  String get spokenQuestion => '$a mal $b?';
+  String get spokenSolution => '$a mal $b ist $result.';
+
   MathTask get flipped => MathTask(b, a);
 
   /// Erzeugt die Aufgabe aus einem [pairKey] (kleinerer Faktor zuerst).
