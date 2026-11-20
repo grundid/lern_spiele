@@ -28,7 +28,9 @@ class CanyonPainter extends CustomPainter {
 
   static final List<Offset> _stars = () {
     final rng = Random(7);
-    return [for (var i = 0; i < 70; i++) Offset(rng.nextDouble(), rng.nextDouble())];
+    return [
+      for (var i = 0; i < 70; i++) Offset(rng.nextDouble(), rng.nextDouble())
+    ];
   }();
 
   @override
@@ -38,7 +40,10 @@ class CanyonPainter extends CustomPainter {
     final scale = max(w, h * 1.2) * 0.5;
     final horizon = h * 0.36;
 
-    final camX = CanyonGame.centerX(game.shipD) + game.shipLateral * 0.6;
+    // Die Kamera steht seitlich genau hinter dem Schiff. So deckt sich das
+    // Schiff im Bild mit einem Ring genau dann, wenn es in der Spielwelt auf
+    // ihn zufliegt – unabhängig davon, wie weit der Ring noch entfernt ist.
+    final camX = game.shipWorldX;
     final camY = CanyonGame.flightY(game.shipD) + 1.2;
 
     Offset project(double x, double y, double z) {
@@ -63,8 +68,7 @@ class CanyonPainter extends CustomPainter {
     final starPaint = Paint()..color = Colors.white70;
     for (final s in _stars) {
       final twinkle = 0.8 + 0.6 * sin(game.time * 2 + s.dx * 40);
-      canvas.drawCircle(
-          Offset(s.dx * w, s.dy * horizon), twinkle, starPaint);
+      canvas.drawCircle(Offset(s.dx * w, s.dy * horizon), twinkle, starPaint);
     }
 
     // Schlucht: von hinten nach vorne zeichnen
@@ -139,20 +143,28 @@ class CanyonPainter extends CustomPainter {
     final alpha = ((CanyonGame.spawnDistance - g.z) / 12).clamp(0.0, 1.0);
     final r = 0.55 / zc * scale;
 
+    final aimed = game.aimedLane;
     for (var i = 0; i < g.options.length; i++) {
       final pos = project(cx + g.laneOffsets[i], y, zc);
+      final isAimed = i == aimed;
+      final ringColor =
+          isAimed ? const Color(0xFFFFD54F) : const Color(0xFF29B6F6);
+      final rimColor =
+          isAimed ? const Color(0xFFFFF8E1) : const Color(0xFFE1F5FE);
       canvas.drawCircle(
         pos,
         r,
-        Paint()..color = const Color(0xFF4FC3F7).withValues(alpha: 0.18 * alpha),
+        Paint()
+          ..color =
+              ringColor.withValues(alpha: (isAimed ? 0.28 : 0.18) * alpha),
       );
       canvas.drawCircle(
         pos,
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = r * 0.28
-          ..color = const Color(0xFF29B6F6).withValues(alpha: 0.5 * alpha)
+          ..strokeWidth = r * (isAimed ? 0.36 : 0.28)
+          ..color = ringColor.withValues(alpha: (isAimed ? 0.8 : 0.5) * alpha)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.15),
       );
       canvas.drawCircle(
@@ -160,8 +172,8 @@ class CanyonPainter extends CustomPainter {
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = r * 0.12
-          ..color = const Color(0xFFE1F5FE).withValues(alpha: alpha),
+          ..strokeWidth = r * (isAimed ? 0.16 : 0.12)
+          ..color = rimColor.withValues(alpha: alpha),
       );
 
       final tp = TextPainter(
@@ -200,37 +212,50 @@ class CanyonPainter extends CustomPainter {
     canvas.translate(pos.dx, pos.dy);
     canvas.rotate(game.lateralVelocity * 0.12);
 
-    // Triebwerksglühen
-    final flicker = 0.85 + 0.15 * sin(game.time * 40);
+    // Raumschiff wie im App-Icon (design/icons/icon_c_schlucht.svg).
+    // Die Icon-Koordinaten (Breite 300) werden auf die Schiffsbreite 2·s
+    // skaliert.
+    final k = s / 160;
+    Offset p(double px, double py) => Offset(px * k, py * k);
+    Path poly(List<Offset> pts) => Path()..addPolygon(pts, true);
+
+    // Triebwerksflammen, flackernd
+    final flicker = 0.8 + 0.2 * sin(game.time * 40);
     final glow = Paint()
       ..color = const Color(0xFFFFB74D)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.12);
-    for (final ex in [-0.28, 0.28]) {
-      canvas.drawCircle(Offset(ex * s, 0.2 * s), 0.13 * s * flicker, glow);
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.1);
+    for (final ex in [-28.0, 28.0]) {
+      canvas.drawCircle(p(ex, 60 * flicker), 16 * k, glow);
+      final outer = 40 + 70 * flicker;
+      final inner = 40 + 40 * flicker;
+      final sign = ex.sign;
+      canvas.drawPath(
+        poly([p(ex - 12 * sign, 40), p(ex, outer), p(ex + 12 * sign, 40)]),
+        Paint()..color = const Color(0xFFFFB300),
+      );
+      canvas.drawPath(
+        poly([p(ex - 6 * sign, 40), p(ex, inner), p(ex + 6 * sign, 40)]),
+        Paint()..color = const Color(0xFFFF5722),
+      );
     }
 
-    final wings = Path()
-      ..moveTo(-s, 0.18 * s)
-      ..lineTo(0, -0.38 * s)
-      ..lineTo(s, 0.18 * s)
-      ..lineTo(0, 0.3 * s)
+    // Flügel
+    final wingPaint = Paint()..color = const Color(0xFF7C8CF0);
+    canvas.drawPath(poly([p(-150, 60), p(-40, -10), p(-40, 40)]), wingPaint);
+    canvas.drawPath(poly([p(150, 60), p(40, -10), p(40, 40)]), wingPaint);
+
+    // Rumpf
+    final body = Path()
+      ..moveTo(0, -120 * k)
+      ..cubicTo(40 * k, -80 * k, 55 * k, -20 * k, 55 * k, 40 * k)
+      ..lineTo(-55 * k, 40 * k)
+      ..cubicTo(-55 * k, -20 * k, -40 * k, -80 * k, 0, -120 * k)
       ..close();
-    canvas.drawPath(wings, Paint()..color = const Color(0xFFECEFF1));
-    canvas.drawPath(
-      wings,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = s * 0.04
-        ..color = const Color(0xFF546E7A),
-    );
-    // Flügelspitzen
-    final tipPaint = Paint()..color = const Color(0xFFE53935);
-    canvas.drawCircle(Offset(-s, 0.18 * s), s * 0.06, tipPaint);
-    canvas.drawCircle(Offset(s, 0.18 * s), s * 0.06, tipPaint);
+    canvas.drawPath(body, Paint()..color = const Color(0xFFE8ECFF));
+
     // Cockpit
     canvas.drawOval(
-      Rect.fromCenter(
-          center: Offset(0, -0.04 * s), width: s * 0.34, height: s * 0.26),
+      Rect.fromCenter(center: p(0, -30), width: 48 * k, height: 76 * k),
       Paint()..color = const Color(0xFF29B6F6),
     );
     canvas.restore();

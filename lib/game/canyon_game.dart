@@ -137,8 +137,12 @@ class CanyonGame extends ChangeNotifier {
     );
   }
 
-  void _passGate(Gate g) {
-    // Der nächstgelegene Ring zählt – Danebenfliegen gibt es nicht.
+  /// Index des Rings, auf den das Raumschiff gerade zielt: der Ring, dessen
+  /// Mitte seitlich am nächsten liegt. Genau dieser Ring wird beim
+  /// Durchfliegen gewertet und vorher im Bild hervorgehoben.
+  int? get aimedLane {
+    final g = gate;
+    if (g == null) return null;
     final offsets = g.laneOffsets;
     var best = 0;
     for (var i = 1; i < offsets.length; i++) {
@@ -147,7 +151,12 @@ class CanyonGame extends ChangeNotifier {
         best = i;
       }
     }
-    final correct = g.options[best] == g.task.result;
+    return best;
+  }
+
+  void _passGate(Gate g) {
+    // Der anvisierte Ring zählt – Danebenfliegen gibt es nicht.
+    final correct = g.options[aimedLane!] == g.task.result;
     session.answer(g.task, correct: correct);
     feedback = AnswerFeedback(
       correct: correct,
