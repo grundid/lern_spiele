@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1446"/><stop offset=".55" stop-color="#6A3C8C"/><stop offset="1" stop-color="#F2A65A"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g fill="#fff"><circle cx="150" cy="120" r="5"/><circle cx="860" cy="150" r="6"/><circle cx="700" cy="80" r="4"/><circle cx="330" cy="200" r="4"/></g>
+<path d="M0 0 L0 1024 L380 1024 L470 520 L420 470 L360 300 L250 180 L120 120 Z" fill="#5B2A4A"/>
+<path d="M0 260 L0 1024 L300 1024 L430 560 L330 400 Z" fill="#7A3A55"/>
+<path d="M1024 0 L1024 1024 L644 1024 L554 520 L604 470 L664 300 L774 180 L904 120 Z" fill="#5B2A4A"/>
+<path d="M1024 260 L1024 1024 L724 1024 L594 560 L694 400 Z" fill="#7A3A55"/>
+<path d="M380 1024 L470 520 L554 520 L644 1024 Z" fill="#3B1E3A"/>
+<ellipse cx="512" cy="430" rx="170" ry="170" fill="none" stroke="#FFD54F" stroke-width="40"/>
+<text x="512" y="490" text-anchor="middle" font-family="Arial Rounded MT Bold, Helvetica Neue, Arial" font-weight="900" font-size="170" fill="#ffffff">7</text>
+<ellipse cx="250" cy="560" rx="80" ry="80" fill="none" stroke="#4FC3F7" stroke-width="22" opacity=".85"/>
+<ellipse cx="774" cy="560" rx="80" ry="80" fill="none" stroke="#4FC3F7" stroke-width="22" opacity=".85"/>
+<g transform="translate(512 820) scale(1.35)"><g><path d="M-150 60 L-40 -10 L-40 40 Z" fill="#7C8CF0"/><path d="M150 60 L40 -10 L40 40 Z" fill="#7C8CF0"/><path d="M0 -120 C40 -80 55 -20 55 40 L-55 40 C-55 -20 -40 -80 0 -120 Z" fill="#E8ECFF"/><ellipse cx="0" cy="-30" rx="24" ry="38" fill="#29B6F6"/><path d="M-40 40 L-28 110 L-12 40 Z" fill="#FFB300"/><path d="M12 40 L28 110 L40 40 Z" fill="#FFB300"/><path d="M-34 40 L-28 80 L-20 40 Z" fill="#FF5722"/><path d="M20 40 L28 80 L34 40 Z" fill="#FF5722"/></g></g>
+</svg>
