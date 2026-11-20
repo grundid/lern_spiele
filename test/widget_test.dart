@@ -1,22 +1,39 @@
+import 'package:flutter/widgets.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
 import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/main.dart';
+import 'package:ein_mal_eins/wordsearch/word_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Startbildschirm zeigt Titel und Level', (tester) async {
+  testWidgets('Hauptmenü führt zum Sternenflug und zurück', (tester) async {
     await tester.pumpWidget(EinMalEinsApp(
       store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
+    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
+    expect(find.text('Bald mehr Spiele'), findsOneWidget);
+    expect(find.text('0 / 30'), findsOneWidget);
+    expect(find.text('0 / 36'), findsOneWidget);
+
+    await tester.tap(find.text('Sternenflug'));
+    await tester.pumpAndSettle();
     expect(find.text('1×1 Sternenflug'), findsOneWidget);
     expect(find.text('1er-Reihe'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Zum Hauptmenü'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
   });
 
   testWidgets('Ton lässt sich stummschalten', (tester) async {
     final sound = SoundService.disabled();
     await tester.pumpWidget(
-      EinMalEinsApp(store: ProgressStore.inMemory(), sound: sound),
+      EinMalEinsApp(
+          store: ProgressStore.inMemory(),
+          wordProgress: WordProgress.inMemory(),
+          sound: sound),
     );
     expect(sound.muted, isFalse);
     await tester.tap(find.byTooltip('Ton ausschalten'));
@@ -28,12 +45,36 @@ void main() {
   testWidgets('Musik lässt sich ausschalten', (tester) async {
     final sound = SoundService.disabled();
     await tester.pumpWidget(
-      EinMalEinsApp(store: ProgressStore.inMemory(), sound: sound),
+      EinMalEinsApp(
+          store: ProgressStore.inMemory(),
+          wordProgress: WordProgress.inMemory(),
+          sound: sound),
     );
     expect(sound.musicOn, isTrue);
     await tester.tap(find.byTooltip('Musik ausschalten'));
     await tester.pump();
     expect(sound.musicOn, isFalse);
     expect(find.byTooltip('Musik einschalten'), findsOneWidget);
+  });
+
+  testWidgets('Wortsuche: Level wählen und Spiel öffnen', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(EinMalEinsApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Wortsuche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tiere'), findsOneWidget);
+    expect(find.text('10×10 · 10 Wörter'), findsNWidgets(2));
+
+    await tester.tap(find.text('Tiere'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 von 10 Wörtern gefunden'), findsOneWidget);
+    expect(find.text('Hund'), findsOneWidget);
+    expect(find.text('Tipp'), findsOneWidget);
   });
 }

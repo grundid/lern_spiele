@@ -1,0 +1,307 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../audio/sound_service.dart';
+import '../logic/levels.dart';
+import '../logic/progress_store.dart';
+import '../widgets/audio_toggles.dart';
+import '../wordsearch/word_level_screen.dart';
+import '../wordsearch/word_levels.dart';
+import '../wordsearch/word_progress.dart';
+import '../wordsearch/word_search_art.dart';
+import 'level_select_screen.dart';
+
+/// Ein Spiel im Hauptmenü. Neue Spiele werden in [MainMenuScreen._games]
+/// eingetragen.
+class _GameEntry {
+  const _GameEntry({
+    required this.title,
+    required this.description,
+    required this.art,
+    required this.colors,
+    required this.open,
+    this.progress,
+  });
+
+  final String title;
+  final String description;
+
+  /// Bild auf der Karte (quadratisch).
+  final Widget art;
+  final List<Color> colors;
+  final Widget Function() open;
+
+  /// Fortschritt, z. B. „★ 4 / 30“ (optional).
+  final String? progress;
+}
+
+/// Startbildschirm: Auswahl des Spiels.
+class MainMenuScreen extends StatelessWidget {
+  const MainMenuScreen({
+    super.key,
+    required this.store,
+    required this.wordProgress,
+    required this.sound,
+  });
+
+  final ProgressStore store;
+  final WordProgress wordProgress;
+  final SoundService sound;
+
+  List<_GameEntry> get _games {
+    final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
+    return [
+      _GameEntry(
+        title: 'Sternenflug',
+        description: 'Fliege durch den Ring mit der richtigen Lösung!',
+        art: Image.asset('assets/images/sternenflug.png', fit: BoxFit.cover),
+        colors: const [Color(0xFFE8833A), Color(0xFF6A3FA0)],
+        progress: '$stars / ${levels.length * 3}',
+        open: () => LevelSelectScreen(store: store, sound: sound),
+      ),
+      _GameEntry(
+        title: 'Wortsuche',
+        description: 'Finde die versteckten Wörter im Buchstabenfeld!',
+        art: const WordSearchArt(),
+        colors: const [Color(0xFF26A69A), Color(0xFF1E3A6E)],
+        progress: '${wordProgress.totalStars} / ${wordLevels.length * 3}',
+        open: () => WordLevelScreen(progress: wordProgress, sound: sound),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A0E2A), Color(0xFF4A2F6E)],
+          ),
+        ),
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([store, wordProgress]),
+            builder: (context, _) => LayoutBuilder(
+              builder: (context, constraints) =>
+                  _buildLayout(context, constraints),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayout(BuildContext context, BoxConstraints constraints) {
+    final w = constraints.maxWidth;
+    final h = constraints.maxHeight;
+    final unit = min(w, h) / 100;
+    final pad = unit * 3;
+    final gap = unit * 4;
+    final titleSize = unit * 9;
+    final subtitleSize = unit * 3.5;
+
+    final games = _games;
+    final cards = games.length + 1; // + „Bald mehr“
+    final headerHeight = titleSize * 1.25 + subtitleSize * 1.4 + unit * 4;
+    final areaW = w - 2 * pad;
+    final areaH = h - 2 * pad - headerHeight;
+
+    // Nebeneinander, wenn es passt (Querformat), sonst untereinander.
+    final landscape = areaW >= areaH;
+    final perRow = landscape ? cards : 1;
+    final rows = (cards / perRow).ceil();
+    var cardW = (areaW - gap * (perRow - 1)) / perRow;
+    var cardH = (areaH - gap * (rows - 1)) / rows;
+    // Seitenverhältnis begrenzen: etwas höher als breit.
+    cardW = min(cardW, cardH * 0.85);
+    cardH = min(cardH, cardW * 1.25);
+
+    return Stack(
+      children: [
+        Padding(
+          padding: EdgeInsets.all(pad),
+          child: Column(
+            children: [
+              Text(
+                'Ein Mal Eins',
+                style: TextStyle(
+                  fontSize: titleSize,
+                  height: 1.2,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+              Text(
+                'Wähle ein Spiel!',
+                style: TextStyle(fontSize: subtitleSize, color: Colors.white70),
+              ),
+              SizedBox(height: unit * 4),
+              Expanded(
+                child: Center(
+                  child: Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final game in games)
+                        _GameCard(
+                          game: game,
+                          width: cardW,
+                          height: cardH,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => game.open(),
+                            ),
+                          ),
+                        ),
+                      _ComingSoonCard(width: cardW, height: cardH),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          top: pad * 0.4,
+          right: pad * 0.4,
+          child: AudioToggles(sound: sound, size: unit * 6),
+        ),
+      ],
+    );
+  }
+}
+
+class _GameCard extends StatelessWidget {
+  const _GameCard({
+    required this.game,
+    required this.width,
+    required this.height,
+    required this.onTap,
+  });
+
+  final _GameEntry game;
+  final double width;
+  final double height;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = min(width, height) / 100;
+    final radius = BorderRadius.circular(u * 7);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Material(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        elevation: 8,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: game.colors,
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.all(u * 6),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(u * 9),
+                        child: game.art,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: u * 4),
+                  Text(
+                    game.title,
+                    style: TextStyle(
+                      fontSize: u * 11,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(height: u * 1.5),
+                  Text(
+                    game.description,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: u * 5, color: Colors.white),
+                  ),
+                  if (game.progress != null) ...[
+                    SizedBox(height: u * 3),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.star_rounded,
+                            size: u * 8, color: Colors.amber),
+                        SizedBox(width: u * 1.5),
+                        Text(
+                          game.progress!,
+                          style: TextStyle(
+                            fontSize: u * 6,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Platzhalter für weitere Spiele.
+class _ComingSoonCard extends StatelessWidget {
+  const _ComingSoonCard({required this.width, required this.height});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = min(width, height) / 100;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(u * 7),
+        border: Border.all(color: Colors.white24, width: u * 0.8),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.auto_awesome_rounded, size: u * 22, color: Colors.white38),
+          SizedBox(height: u * 4),
+          Text(
+            'Bald mehr Spiele',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: u * 8,
+              fontWeight: FontWeight.w800,
+              color: Colors.white54,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

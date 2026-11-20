@@ -2,25 +2,37 @@ import 'package:flutter/material.dart';
 
 import 'audio/sound_service.dart';
 import 'logic/progress_store.dart';
-import 'screens/level_select_screen.dart';
+import 'screens/main_menu_screen.dart';
+import 'wordsearch/word_progress.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await ProgressStore.load();
+  final wordProgress = await WordProgress.load();
   final sound = await SoundService.load();
-  runApp(EinMalEinsApp(store: store, sound: sound));
+  runApp(EinMalEinsApp(
+    store: store,
+    wordProgress: wordProgress,
+    sound: sound,
+  ));
 }
 
 class EinMalEinsApp extends StatelessWidget {
-  const EinMalEinsApp({super.key, required this.store, required this.sound});
+  const EinMalEinsApp({
+    super.key,
+    required this.store,
+    required this.wordProgress,
+    required this.sound,
+  });
 
   final ProgressStore store;
+  final WordProgress wordProgress;
   final SoundService sound;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '1×1 Sternenflug',
+      title: 'Ein Mal Eins',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -29,7 +41,11 @@ class EinMalEinsApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: LevelSelectScreen(store: store, sound: sound),
+      home: MainMenuScreen(
+        store: store,
+        wordProgress: wordProgress,
+        sound: sound,
+      ),
     );
   }
 }

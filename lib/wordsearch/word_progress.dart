@@ -1,0 +1,50 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Sterne pro Level der Wortsuche (ein geschafftes Level schaltet das
+/// nächste frei). Getrennt vom Fortschritt des 1×1-Spiels gespeichert.
+class WordProgress extends ChangeNotifier {
+  WordProgress._(this._prefs);
+
+  /// Für Tests: ohne Speicherung.
+  WordProgress.inMemory() : _prefs = null;
+
+  static const _storageKey = 'wordsearch_v1';
+
+  final SharedPreferences? _prefs;
+  final Map<int, int> _stars = {};
+
+  static Future<WordProgress> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final progress = WordProgress._(prefs);
+    progress._read();
+    return progress;
+  }
+
+  bool isUnlocked(int level) => level <= 1 || _stars.containsKey(level - 1);
+  int starsFor(int level) => _stars[level] ?? 0;
+  int get totalStars => _stars.values.fold(0, (a, b) => a + b);
+
+  void completeLevel(int level, int stars) {
+    _stars[level] = max(stars, _stars[level] ?? 0);
+    _prefs?.setString(
+      _storageKey,
+      jsonEncode(_stars.map((k, v) => MapEntry('$k', v))),
+    );
+    notifyListeners();
+  }
+
+  void _read() {
+    final raw = _prefs?.getString(_storageKey);
+    if (raw == null) return;
+    try {
+      (jsonDecode(raw) as Map<String, dynamic>)
+          .forEach((k, v) => _stars[int.parse(k)] = v as int);
+    } catch (_) {
+      // Beschädigte Daten ignorieren.
+    }
+  }
+}
