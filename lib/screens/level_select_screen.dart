@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound_service.dart';
 import '../logic/game_session.dart';
 import '../logic/levels.dart';
 import '../logic/progress_store.dart';
@@ -7,14 +8,19 @@ import 'game_screen.dart';
 
 /// Startbildschirm mit Levelauswahl und Fehler-Training.
 class LevelSelectScreen extends StatelessWidget {
-  const LevelSelectScreen({super.key, required this.store});
+  const LevelSelectScreen({
+    super.key,
+    required this.store,
+    required this.sound,
+  });
 
   final ProgressStore store;
+  final SoundService sound;
 
   void _play(BuildContext context, GameSession Function() builder) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => GameScreen(sessionBuilder: builder),
+        builder: (_) => GameScreen(sessionBuilder: builder, sound: sound),
       ),
     );
   }
@@ -79,7 +85,7 @@ class LevelSelectScreen extends StatelessWidget {
     final cardWidth = cardW > cardH * 1.3 ? cardH * 1.3 : cardW;
     final cardHeight = cardH > cardWidth * 1.3 ? cardWidth * 1.3 : cardH;
 
-    return Padding(
+    final layout = Padding(
       padding: EdgeInsets.all(pad),
       child: Column(
         children: [
@@ -141,6 +147,30 @@ class LevelSelectScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    return Stack(
+      children: [
+        layout,
+        Positioned(
+          top: pad * 0.4,
+          right: pad * 0.4,
+          child: ListenableBuilder(
+            listenable: sound,
+            builder: (context, _) => IconButton(
+              tooltip: sound.muted ? 'Ton einschalten' : 'Ton ausschalten',
+              iconSize: unit * 6,
+              color: Colors.white70,
+              onPressed: sound.toggleMuted,
+              icon: Icon(
+                sound.muted
+                    ? Icons.volume_off_rounded
+                    : Icons.volume_up_rounded,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

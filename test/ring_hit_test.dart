@@ -52,7 +52,8 @@ class _FakeSession extends GameSession {
 
 void main() {
   for (final optionCount in [2, 3]) {
-    test('Mitte eines Rings wird immer nach diesem Ring gewertet '
+    test(
+        'Mitte eines Rings wird immer nach diesem Ring gewertet '
         '($optionCount Ringe)', () {
       for (var seed = 0; seed < 30; seed++) {
         final probe = CanyonGame(_FakeSession(optionCount));
@@ -79,5 +80,25 @@ void main() {
         expect(correct, shown == 21);
       }
     }
+  });
+
+  test('Spielereignisse für Sounds: Zielwechsel und Wertung', () {
+    final session = _FakeSession(3);
+    final game = CanyonGame(session, random: Random(1));
+    final events = <GameEvent>[];
+    game.onEvent = events.add;
+    while (game.gate == null) {
+      game.update(1 / 60);
+    }
+    expect(events, isEmpty);
+    game.shipLateral = 0.95; // auf den rechten Ring wechseln
+    game.update(1 / 60);
+    expect(events, [GameEvent.aimChanged]);
+    while (session.answers.isEmpty) {
+      game.update(1 / 60);
+    }
+    expect(events.last,
+        session.answers.single ? GameEvent.correct : GameEvent.wrong);
+    expect(events.where((e) => e == GameEvent.aimChanged), hasLength(1));
   });
 }

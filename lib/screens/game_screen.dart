@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../audio/sound_service.dart';
 import '../game/canyon_game.dart';
 import '../game/canyon_painter.dart';
 import '../logic/game_session.dart';
@@ -9,9 +12,14 @@ import '../logic/game_session.dart';
 /// Spielbildschirm: Schlucht, Aufgabe oben, Steuerung durch Tippen/Halten
 /// auf der linken oder rechten Bildschirmhälfte (oder Pfeiltasten).
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.sessionBuilder});
+  const GameScreen({
+    super.key,
+    required this.sessionBuilder,
+    required this.sound,
+  });
 
   final GameSession Function() sessionBuilder;
+  final SoundService sound;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -25,18 +33,55 @@ class _GameScreenState extends State<GameScreen>
   final Map<int, int> _pointers = {};
   final Set<LogicalKeyboardKey> _keys = {};
   final FocusNode _focus = FocusNode();
+  final List<Timer> _soundTimers = [];
 
   @override
   void initState() {
     super.initState();
-    _game = CanyonGame(widget.sessionBuilder());
+    _game = _newGame();
     _ticker = createTicker(_onTick)..start();
+  }
+
+  CanyonGame _newGame() =>
+      CanyonGame(widget.sessionBuilder())..onEvent = _onGameEvent;
+
+  void _onGameEvent(GameEvent event) {
+    final sound = widget.sound;
+    switch (event) {
+      case GameEvent.correct:
+        sound.play(Sfx.correct);
+      case GameEvent.wrong:
+        sound.play(Sfx.wrong);
+      case GameEvent.aimChanged:
+        sound.play(Sfx.aim);
+      case GameEvent.finished:
+        sound.play(Sfx.levelDone);
+        // Ein „Pling“ pro Stern nach der Fanfare.
+        final stars = _game.session is LevelSession ? _game.session.stars : 0;
+        for (var i = 0; i < stars; i++) {
+          _soundTimers.add(Timer(
+            Duration(milliseconds: 1100 + i * 280),
+            () => sound.play(Sfx.star),
+          ));
+        }
+    }
+  }
+
+  void _cancelSoundTimers() {
+    for (final t in _soundTimers) {
+      t.cancel();
+    }
+    _soundTimers.clear();
   }
 
   void _onTick(Duration elapsed) {
     final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = elapsed;
     _game.update(dt);
+    widget.sound.engine(
+      on: _game.phase == GamePhase.running,
+      intensity: _game.lateralVelocity.abs() / 2.8,
+    );
   }
 
   void _updateSteer() {
@@ -55,13 +100,16 @@ class _GameScreenState extends State<GameScreen>
   void _restart() {
     setState(() {
       _pointers.clear();
-      _game = CanyonGame(widget.sessionBuilder());
+      _cancelSoundTimers();
+      _game = _newGame();
     });
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _cancelSoundTimers();
+    widget.sound.engine(on: false);
     _game.dispose();
     _focus.dispose();
     super.dispose();
@@ -160,9 +208,7 @@ class _Hud extends StatelessWidget {
                       child: Column(
                         children: [
                           _TaskCard(
-                            text: gate == null
-                                ? ' '
-                                : '${gate.task.label} = ?',
+                            text: gate == null ? ' ' : '${gate.task.label} = ?',
                           ),
                           const SizedBox(height: 10),
                           ClipRRect(
@@ -184,8 +230,11 @@ class _Hud extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _SteerHint(icon: Icons.arrow_back_rounded, active: game.steer < 0),
-                    _SteerHint(icon: Icons.arrow_forward_rounded, active: game.steer > 0),
+                    _SteerHint(
+                        icon: Icons.arrow_back_rounded, active: game.steer < 0),
+                    _SteerHint(
+                        icon: Icons.arrow_forward_rounded,
+                        active: game.steer > 0),
                   ],
                 ),
               ],

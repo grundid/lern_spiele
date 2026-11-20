@@ -157,8 +157,7 @@ class LevelSession extends GameSession {
 class TrainingSession extends GameSession {
   TrainingSession(this.store, {Random? random})
       : _rng = random ?? Random(),
-        _startRemaining =
-            store.mistakes.values.fold<int>(0, (a, b) => a + b);
+        _startRemaining = store.mistakes.values.fold<int>(0, (a, b) => a + b);
 
   static const int maxTasks = 30;
 

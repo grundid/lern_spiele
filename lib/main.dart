@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'audio/sound_service.dart';
 import 'logic/progress_store.dart';
 import 'screens/level_select_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await ProgressStore.load();
-  runApp(EinMalEinsApp(store: store));
+  final sound = await SoundService.load();
+  runApp(EinMalEinsApp(store: store, sound: sound));
 }
 
 class EinMalEinsApp extends StatelessWidget {
-  const EinMalEinsApp({super.key, required this.store});
+  const EinMalEinsApp({super.key, required this.store, required this.sound});
 
   final ProgressStore store;
+  final SoundService sound;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class EinMalEinsApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: LevelSelectScreen(store: store),
+      home: LevelSelectScreen(store: store, sound: sound),
     );
   }
 }

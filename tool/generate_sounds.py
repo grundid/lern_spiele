@@ -1,0 +1,141 @@
+"""Erzeugt die Sound-Effekte des Spiels als WAV-Dateien (nur Standardbibliothek).
+
+Aufruf aus dem Projektordner:  python3 tool/generate_sounds.py
+Die Dateien landen in assets/sounds/.
+"""
+
+import math
+import os
+import random
+import struct
+import wave
+
+RATE = 44100
+OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "sounds")
+
+
+def write(name, samples):
+    os.makedirs(OUT, exist_ok=True)
+    peak = max(1e-9, max(abs(s) for s in samples))
+    if peak > 1:
+        samples = [s / peak for s in samples]
+    with wave.open(os.path.join(OUT, name), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(
+            b"".join(struct.pack("<h", int(s * 32000)) for s in samples)
+        )
+
+
+def silence(seconds):
+    return [0.0] * int(RATE * seconds)
+
+
+def bell(freq, seconds, volume=0.5, decay=6.0):
+    """Glockenartiger Ton: Grundton plus leise Obertöne, schnell abklingend."""
+    out = []
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        attack = min(1.0, t / 0.004)
+        env = attack * math.exp(-decay * t)
+        s = (
+            math.sin(2 * math.pi * freq * t)
+            + 0.35 * math.sin(2 * math.pi * freq * 2 * t)
+            + 0.12 * math.sin(2 * math.pi * freq * 3.01 * t)
+        )
+        out.append(volume * env * s / 1.47)
+    return out
+
+
+def mix(*tracks):
+    """Spuren der Form (startsekunde, samples) übereinanderlegen."""
+    length = max(int(start * RATE) + len(s) for start, s in tracks)
+    out = [0.0] * length
+    for start, s in tracks:
+        o = int(start * RATE)
+        for i, v in enumerate(s):
+            out[o + i] += v
+    return out
+
+
+def correct():
+    # Zwei aufsteigende helle Töne (E6 → A6)
+    return mix((0.0, bell(1318.5, 0.35, 0.45, 9)), (0.09, bell(1760.0, 0.5, 0.5, 7)))
+
+
+def wrong():
+    # Weiches, absteigendes „bup“ – freundlich, nicht bestrafend
+    out = []
+    seconds = 0.32
+    phase = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        freq = 330 - 130 * (t / seconds)
+        phase += 2 * math.pi * freq / RATE
+        env = min(1.0, t / 0.01) * math.exp(-7 * t)
+        s = math.sin(phase) + 0.2 * math.sin(2 * phase)
+        out.append(0.55 * env * s)
+    return out
+
+
+def aim():
+    # Ganz kurzes, leises Klick
+    out = []
+    for i in range(int(RATE * 0.04)):
+        t = i / RATE
+        env = math.exp(-120 * t)
+        out.append(0.25 * env * math.sin(2 * math.pi * 2200 * t))
+    return out
+
+
+def star():
+    return bell(1568.0, 0.45, 0.5, 8)
+
+
+def level_done():
+    # Kleine Fanfare: C5 E5 G5, dann C6 mit G5 als Akkord gehalten
+    notes = [(0.0, 523.25), (0.13, 659.25), (0.26, 783.99)]
+    tracks = [(start, bell(f, 0.4, 0.4, 7)) for start, f in notes]
+    tracks.append((0.42, bell(1046.5, 1.1, 0.5, 2.8)))
+    tracks.append((0.42, bell(783.99, 1.1, 0.25, 2.8)))
+    tracks.append((0.42, bell(659.25, 1.1, 0.2, 2.8)))
+    return mix(*tracks)
+
+
+def engine():
+    # Nahtlose 2-s-Schleife: alle Frequenzen haben ganzzahlig viele
+    # Perioden in 2 s, das Rauschen wird am Ende in den Anfang überblendet.
+    n = int(RATE * 2.0)
+    fade = int(RATE * 0.25)
+    rng = random.Random(3)
+    noise = []
+    lp = 0.0
+    for _ in range(n + fade):
+        lp += 0.04 * (rng.uniform(-1, 1) - lp)
+        noise.append(lp)
+    # Das Rauschen nach dem Schleifenende in den Anfang überblenden.
+    for i in range(fade):
+        a = i / fade
+        noise[i] = noise[i] * a + noise[n + i] * (1 - a)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        wobble = 1 + 0.15 * math.sin(2 * math.pi * 3 * t)
+        s = (
+            0.5 * math.sin(2 * math.pi * 55 * t)
+            + 0.3 * math.sin(2 * math.pi * 110 * t)
+            + 0.12 * math.sin(2 * math.pi * 165 * t)
+        )
+        out.append(0.35 * wobble * s + 1.6 * noise[i])
+    return out
+
+
+if __name__ == "__main__":
+    write("correct.wav", correct())
+    write("wrong.wav", wrong())
+    write("aim.wav", aim())
+    write("star.wav", star())
+    write("level_done.wav", level_done())
+    write("engine.wav", engine())
+    print("Sounds erzeugt in", os.path.normpath(OUT))
