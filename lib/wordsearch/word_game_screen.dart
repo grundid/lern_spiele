@@ -52,6 +52,7 @@ class _WordGameScreenState extends State<WordGameScreen>
   late WordGame _game;
   late final AnimationController _pulse;
   final List<Timer> _timers = [];
+  late final Timer _clock;
 
   @override
   void initState() {
@@ -62,10 +63,15 @@ class _WordGameScreenState extends State<WordGameScreen>
       duration: const Duration(milliseconds: 700),
     );
     widget.sound.music(on: true);
+    _clock = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _game.tick(const Duration(seconds: 1)),
+    );
   }
 
   @override
   void dispose() {
+    _clock.cancel();
     for (final t in _timers) {
       t.cancel();
     }
@@ -272,19 +278,30 @@ class _WordGameScreenState extends State<WordGameScreen>
     );
   }
 
+  /// Der Tipp-Knopf erscheint erst nach einer Minute Suche ohne Erfolg;
+  /// bis dahin bleibt sein Platz frei.
   Widget _buildHintButton(double unit) {
+    final available = _game.hintAvailable;
     return SizedBox(
       height: unit * 9,
-      child: FilledButton.icon(
-        onPressed: _game.isFinished ? null : _hint,
-        icon: Icon(Icons.lightbulb_rounded, size: unit * 4.5),
-        label: Text(
-          'Tipp',
-          style: TextStyle(fontSize: unit * 3.6, fontWeight: FontWeight.bold),
-        ),
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFFFB300),
-          foregroundColor: const Color(0xFF3E2723),
+      child: IgnorePointer(
+        ignoring: !available,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 400),
+          opacity: available ? 1 : 0,
+          child: FilledButton.icon(
+            onPressed: available ? _hint : null,
+            icon: Icon(Icons.lightbulb_rounded, size: unit * 4.5),
+            label: Text(
+              'Tipp',
+              style:
+                  TextStyle(fontSize: unit * 3.6, fontWeight: FontWeight.bold),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFFB300),
+              foregroundColor: const Color(0xFF3E2723),
+            ),
+          ),
         ),
       ),
     );

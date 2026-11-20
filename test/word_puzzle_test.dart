@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:ein_mal_eins/wordsearch/word_game.dart';
 import 'package:ein_mal_eins/wordsearch/word_levels.dart';
 import 'package:ein_mal_eins/wordsearch/word_puzzle.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,5 +68,31 @@ void main() {
     expect(WordPuzzle.line(a, (row: 5, col: 5)), hasLength(4));
     expect(WordPuzzle.line(a, (row: 0, col: 4)), hasLength(3));
     expect(WordPuzzle.line(a, (row: 3, col: 5)), [a]);
+  });
+
+  test('Tipp erst nach einer Minute Suche ohne Erfolg', () {
+    final game = WordGame(wordLevels.first, random: Random(3));
+    expect(game.hintAvailable, isFalse);
+    expect(game.hint(), isNull);
+    game.tick(const Duration(seconds: 59));
+    expect(game.hintAvailable, isFalse);
+    game.tick(const Duration(seconds: 1));
+    expect(game.hintAvailable, isTrue);
+
+    // Ein Tipp startet die Wartezeit neu.
+    expect(game.hint(), isNotNull);
+    expect(game.hintsUsed, 1);
+    expect(game.hintAvailable, isFalse);
+
+    // Ein gefundenes Wort ebenfalls.
+    game.tick(const Duration(seconds: 50));
+    final hund = game.puzzle.placements.firstWhere((p) => p.word == 'Hund');
+    game.startSelection(hund.start);
+    game.updateSelection(hund.end);
+    expect(game.finishSelection()?.placement.word, 'Hund');
+    game.tick(const Duration(seconds: 30));
+    expect(game.hintAvailable, isFalse);
+    game.tick(const Duration(seconds: 30));
+    expect(game.hintAvailable, isTrue);
   });
 }

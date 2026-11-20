@@ -75,6 +75,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('0 von 10 Wörtern gefunden'), findsOneWidget);
     expect(find.text('Hund'), findsOneWidget);
-    expect(find.text('Tipp'), findsOneWidget);
+    // Der Tipp-Knopf ist anfangs unsichtbar und erscheint nach 1 Minute.
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity).last).opacity,
+      0,
+    );
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity).last).opacity,
+      1,
+    );
+    // Spiel verlassen, damit der Sekundentakt endet.
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pumpAndSettle();
   });
 }

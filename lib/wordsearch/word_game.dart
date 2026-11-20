@@ -27,6 +27,23 @@ class WordGame extends ChangeNotifier {
   final List<FoundWord> found = [];
   int hintsUsed = 0;
 
+  /// So lange muss ohne Erfolg gesucht werden, bevor ein Tipp möglich ist.
+  static const hintDelay = Duration(minutes: 1);
+
+  /// Suchzeit seit Spielbeginn, dem letzten gefundenen Wort oder dem
+  /// letzten Tipp.
+  Duration searchTime = Duration.zero;
+
+  bool get hintAvailable => !isFinished && searchTime >= hintDelay;
+
+  /// Spielzeit weiterzählen (vom Bildschirm etwa jede Sekunde aufgerufen).
+  void tick(Duration dt) {
+    if (isFinished) return;
+    final before = hintAvailable;
+    searchTime += dt;
+    if (hintAvailable != before) notifyListeners();
+  }
+
   /// Zelle, die gerade als Tipp blinkt (Anfangsbuchstabe eines Worts).
   Cell? hintCell;
 
@@ -79,6 +96,7 @@ class WordGame extends ChangeNotifier {
     if (p != null) {
       result = FoundWord(p, cells, found.length);
       found.add(result);
+      searchTime = Duration.zero;
       if (hintCell != null && p.cells.contains(hintCell)) hintCell = null;
     }
     notifyListeners();
@@ -87,11 +105,13 @@ class WordGame extends ChangeNotifier {
 
   /// Zeigt den Anfangsbuchstaben eines noch nicht gefundenen Worts.
   Placement? hint() {
+    if (!hintAvailable) return null;
     final open =
         puzzle.placements.where((p) => !foundWords.contains(p.word)).toList();
     if (open.isEmpty) return null;
     final p = open[_rng.nextInt(open.length)];
     hintsUsed++;
+    searchTime = Duration.zero;
     hintCell = p.start;
     notifyListeners();
     return p;
