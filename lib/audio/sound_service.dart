@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -20,37 +21,48 @@ enum Sfx {
   final double volume;
 }
 
-/// Spielt Sound-Effekte und das Triebwerksbrummen ab, liest Aufgaben vor
-/// und merkt sich, ob der Ton stummgeschaltet ist.
+/// Spielt Sound-Effekte und Hintergrundmusik ab, liest Aufgaben vor und
+/// merkt sich, ob Ton und Musik eingeschaltet sind.
 ///
 /// Die Sounds richten sich nach dem Stummschalter des Geräts und laufen
 /// neben anderer Musik (z. B. aus einer anderen App) mit.
 class SoundService extends ChangeNotifier {
-  SoundService._(this._prefs, this._muted, {required this.enabled});
+  SoundService._(this._prefs, this._muted, this._musicOn,
+      {required this.enabled});
 
-  /// Ohne Audio (für Tests): merkt sich nur den Stumm-Zustand.
-  SoundService.disabled() : this._(null, false, enabled: false);
+  /// Ohne Audio (für Tests): merkt sich nur die Schalter.
+  SoundService.disabled() : this._(null, false, true, enabled: false);
 
   static const _mutedKey = 'sound_muted';
-  static const _engineBase = 0.18;
-  static const _engineBoost = 0.14;
+  static const _musicKey = 'music_on';
+
+  /// Lautstärke der Musik – leise, damit Sounds und Stimme vorne bleiben.
+  static const _musicVolume = 0.35;
+
+  /// Während die Stimme spricht, wird die Musik so weit abgesenkt.
+  static const _duckFactor = 0.3;
 
   final SharedPreferences? _prefs;
   final bool enabled;
   bool _muted;
+  bool _musicOn;
 
   final Map<Sfx, AudioPool> _pools = {};
-  AudioPlayer? _engine;
   FlutterTts? _tts;
-  bool _engineWanted = false;
-  bool _engineRunning = false;
-  double _engineVolume = _engineBase;
+
+  AudioPlayer? _music;
+  bool _musicWanted = false;
+  bool _musicPlaying = false;
+  bool _speaking = false;
+  double _musicLevel = 0;
+  Timer? _fadeTimer;
 
   static Future<SoundService> load() async {
     final prefs = await SharedPreferences.getInstance();
     final service = SoundService._(
       prefs,
       prefs.getBool(_mutedKey) ?? false,
+      prefs.getBool(_musicKey) ?? true,
       enabled: true,
     );
     unawaited(service._init());
@@ -69,13 +81,18 @@ class SoundService extends ChangeNotifier {
           maxPlayers: 3,
         );
       }
-      final engine = AudioPlayer();
-      await engine.setReleaseMode(ReleaseMode.loop);
-      await engine.setSource(AssetSource('sounds/engine.wav'));
-      _engine = engine;
-      _syncEngine();
     } catch (e) {
       debugPrint('Sounds konnten nicht geladen werden: $e');
+    }
+    try {
+      final music = AudioPlayer(playerId: 'music');
+      await music.setReleaseMode(ReleaseMode.loop);
+      await music.setSource(AssetSource('music/space_loop.m4a'));
+      await music.setVolume(0);
+      _music = music;
+      _syncMusic();
+    } catch (e) {
+      debugPrint('Musik konnte nicht geladen werden: $e');
     }
     await _initSpeech();
   }
@@ -93,6 +110,17 @@ class SoundService extends ChangeNotifier {
       await tts.setLanguage('de-DE');
       await tts.setSpeechRate(0.45);
       await tts.awaitSpeakCompletion(false);
+      // Musik absenken, solange die Stimme spricht.
+      void speaking(bool value) {
+        if (_speaking == value) return;
+        _speaking = value;
+        _syncMusic(fade: Duration(milliseconds: value ? 250 : 700));
+      }
+
+      tts.setStartHandler(() => speaking(true));
+      tts.setCompletionHandler(() => speaking(false));
+      tts.setCancelHandler(() => speaking(false));
+      tts.setErrorHandler((_) => speaking(false));
       final voice = await _bestGermanVoice(tts);
       if (voice != null) await tts.setVoice(voice);
       _tts = tts;
@@ -129,11 +157,64 @@ class SoundService extends ChangeNotifier {
     _muted = value;
     if (value) _tts?.stop();
     _prefs?.setBool(_mutedKey, value);
-    _syncEngine();
+    _syncMusic();
     notifyListeners();
   }
 
   void toggleMuted() => muted = !muted;
+
+  bool get musicOn => _musicOn;
+
+  set musicOn(bool value) {
+    if (value == _musicOn) return;
+    _musicOn = value;
+    _prefs?.setBool(_musicKey, value);
+    _syncMusic();
+    notifyListeners();
+  }
+
+  void toggleMusic() => musicOn = !musicOn;
+
+  /// Musik an/aus (z. B. nur während des Fluges); wird weich ein- und
+  /// ausgeblendet. Darf jedes Bild aufgerufen werden.
+  void music({required bool on}) {
+    if (on == _musicWanted) return;
+    _musicWanted = on;
+    _syncMusic();
+  }
+
+  double get _musicTarget {
+    if (!enabled || _muted || !_musicOn || !_musicWanted) return 0;
+    return _speaking ? _musicVolume * _duckFactor : _musicVolume;
+  }
+
+  void _syncMusic({Duration fade = const Duration(milliseconds: 900)}) {
+    final player = _music;
+    if (player == null) return;
+    final target = _musicTarget;
+    if (target > 0 && !_musicPlaying) {
+      _musicPlaying = true;
+      player.setVolume(_musicLevel);
+      player.resume();
+    }
+    _fadeTimer?.cancel();
+    const tick = Duration(milliseconds: 40);
+    final start = _musicLevel;
+    final steps = max(1, fade.inMilliseconds ~/ tick.inMilliseconds);
+    var step = 0;
+    _fadeTimer = Timer.periodic(tick, (timer) {
+      step++;
+      _musicLevel = start + (target - start) * step / steps;
+      player.setVolume(_musicLevel);
+      if (step >= steps) {
+        timer.cancel();
+        if (target == 0 && _musicPlaying) {
+          _musicPlaying = false;
+          player.pause();
+        }
+      }
+    });
+  }
 
   void play(Sfx sfx) {
     if (!enabled || _muted) return;
@@ -151,29 +232,4 @@ class SoundService extends ChangeNotifier {
 
   /// Bricht das Vorlesen ab (z. B. beim Verlassen des Spiels).
   void stopSpeaking() => _tts?.stop();
-
-  /// Triebwerk an/aus; [intensity] (0–1) macht es beim Lenken lauter.
-  void engine({required bool on, double intensity = 0}) {
-    _engineWanted = on;
-    final volume = _engineBase + _engineBoost * intensity.clamp(0.0, 1.0);
-    if ((volume - _engineVolume).abs() > 0.02) {
-      _engineVolume = volume;
-      if (_engineRunning) _engine?.setVolume(volume);
-    }
-    _syncEngine();
-  }
-
-  void _syncEngine() {
-    final engine = _engine;
-    if (!enabled || engine == null) return;
-    final shouldRun = _engineWanted && !_muted;
-    if (shouldRun == _engineRunning) return;
-    _engineRunning = shouldRun;
-    if (shouldRun) {
-      engine.setVolume(_engineVolume);
-      engine.resume();
-    } else {
-      engine.pause();
-    }
-  }
 }

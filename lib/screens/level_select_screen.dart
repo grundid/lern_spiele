@@ -157,16 +157,33 @@ class LevelSelectScreen extends StatelessWidget {
           right: pad * 0.4,
           child: ListenableBuilder(
             listenable: sound,
-            builder: (context, _) => IconButton(
-              tooltip: sound.muted ? 'Ton einschalten' : 'Ton ausschalten',
-              iconSize: unit * 6,
-              color: Colors.white70,
-              onPressed: sound.toggleMuted,
-              icon: Icon(
-                sound.muted
-                    ? Icons.volume_off_rounded
-                    : Icons.volume_up_rounded,
-              ),
+            builder: (context, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip:
+                      sound.musicOn ? 'Musik ausschalten' : 'Musik einschalten',
+                  iconSize: unit * 6,
+                  color: Colors.white70,
+                  onPressed: sound.toggleMusic,
+                  icon: Icon(
+                    sound.musicOn
+                        ? Icons.music_note_rounded
+                        : Icons.music_off_rounded,
+                  ),
+                ),
+                IconButton(
+                  tooltip: sound.muted ? 'Ton einschalten' : 'Ton ausschalten',
+                  iconSize: unit * 6,
+                  color: Colors.white70,
+                  onPressed: sound.toggleMuted,
+                  icon: Icon(
+                    sound.muted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

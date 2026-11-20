@@ -92,10 +92,7 @@ class _GameScreenState extends State<GameScreen>
     final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = elapsed;
     _game.update(dt);
-    widget.sound.engine(
-      on: _game.phase == GamePhase.running,
-      intensity: _game.boosting ? 1 : _game.lateralVelocity.abs() / 2.8,
-    );
+    widget.sound.music(on: _game.phase == GamePhase.running);
   }
 
   void _updateSteer() {
@@ -136,8 +133,8 @@ class _GameScreenState extends State<GameScreen>
   void dispose() {
     _ticker.dispose();
     _cancelSoundTimers();
-    widget.sound.engine(on: false);
     widget.sound.stopSpeaking();
+    widget.sound.music(on: false);
     _game.dispose();
     _focus.dispose();
     super.dispose();

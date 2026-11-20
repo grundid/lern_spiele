@@ -122,34 +122,6 @@ def boost():
     return out
 
 
-def engine():
-    # Nahtlose 2-s-Schleife: alle Frequenzen haben ganzzahlig viele
-    # Perioden in 2 s, das Rauschen wird am Ende in den Anfang überblendet.
-    n = int(RATE * 2.0)
-    fade = int(RATE * 0.25)
-    rng = random.Random(3)
-    noise = []
-    lp = 0.0
-    for _ in range(n + fade):
-        lp += 0.04 * (rng.uniform(-1, 1) - lp)
-        noise.append(lp)
-    # Das Rauschen nach dem Schleifenende in den Anfang überblenden.
-    for i in range(fade):
-        a = i / fade
-        noise[i] = noise[i] * a + noise[n + i] * (1 - a)
-    out = []
-    for i in range(n):
-        t = i / RATE
-        wobble = 1 + 0.15 * math.sin(2 * math.pi * 3 * t)
-        s = (
-            0.5 * math.sin(2 * math.pi * 55 * t)
-            + 0.3 * math.sin(2 * math.pi * 110 * t)
-            + 0.12 * math.sin(2 * math.pi * 165 * t)
-        )
-        out.append(0.35 * wobble * s + 1.6 * noise[i])
-    return out
-
-
 if __name__ == "__main__":
     write("correct.wav", correct())
     write("wrong.wav", wrong())
@@ -157,5 +129,4 @@ if __name__ == "__main__":
     write("star.wav", star())
     write("level_done.wav", level_done())
     write("boost.wav", boost())
-    write("engine.wav", engine())
     print("Sounds erzeugt in", os.path.normpath(OUT))

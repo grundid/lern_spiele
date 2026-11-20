@@ -24,4 +24,16 @@ void main() {
     expect(sound.muted, isTrue);
     expect(find.byTooltip('Ton einschalten'), findsOneWidget);
   });
+
+  testWidgets('Musik lässt sich ausschalten', (tester) async {
+    final sound = SoundService.disabled();
+    await tester.pumpWidget(
+      EinMalEinsApp(store: ProgressStore.inMemory(), sound: sound),
+    );
+    expect(sound.musicOn, isTrue);
+    await tester.tap(find.byTooltip('Musik ausschalten'));
+    await tester.pump();
+    expect(sound.musicOn, isFalse);
+    expect(find.byTooltip('Musik einschalten'), findsOneWidget);
+  });
 }
