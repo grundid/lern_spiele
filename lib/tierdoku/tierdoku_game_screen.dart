@@ -164,14 +164,15 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
       return Padding(
         padding: EdgeInsets.all(pad),
         child: Row(
+          // Infos links (mit Zurück-Knopf oben links), Spielfeld rechts.
           children: [
+            Expanded(child: _buildPanel(unit)),
+            SizedBox(width: pad * 1.5),
             _Board(
                 game: _game,
                 size: boardSize,
                 animal: _animal,
                 onResult: _handle),
-            SizedBox(width: pad * 1.5),
-            Expanded(child: _buildPanel(unit)),
           ],
         ),
       );

@@ -234,10 +234,11 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
       return Padding(
         padding: EdgeInsets.all(pad),
         child: Row(
+          // Infos links (mit Zurück-Knopf oben links), Spielfeld rechts.
           children: [
-            board(boardSize),
-            SizedBox(width: pad * 1.5),
             Expanded(child: _buildPanel(unit)),
+            SizedBox(width: pad * 1.5),
+            board(boardSize),
           ],
         ),
       );
