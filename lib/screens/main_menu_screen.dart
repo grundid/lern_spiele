@@ -6,6 +6,9 @@ import '../audio/sound_service.dart';
 import '../logic/levels.dart';
 import '../logic/progress_store.dart';
 import '../farbenlabor/lab_art.dart';
+import '../schiebepuzzle/slide_levels.dart';
+import '../schiebepuzzle/slide_progress.dart';
+import '../schiebepuzzle/slide_screens.dart';
 import '../farbenlabor/lab_level_screen.dart';
 import '../farbenlabor/lab_levels.dart';
 import '../farbenlabor/lab_progress.dart';
@@ -52,6 +55,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.wordProgress,
     required this.tierDokuProgress,
     required this.labProgress,
+    required this.slideProgress,
     required this.sound,
   });
 
@@ -59,6 +63,7 @@ class MainMenuScreen extends StatelessWidget {
   final WordProgress wordProgress;
   final TierDokuProgress tierDokuProgress;
   final LabProgress labProgress;
+  final SlideProgress slideProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -97,6 +102,16 @@ class MainMenuScreen extends StatelessWidget {
         colors: const [Color(0xFF7E57C2), Color(0xFF2A1B5E)],
         progress: '${labProgress.totalStars} / ${labLevels.length * 3}',
         open: () => LabLevelScreen(progress: labProgress, sound: sound),
+      ),
+      _GameEntry(
+        title: 'Schiebepuzzle',
+        description: 'Zahlen ordnen oder Bilder aus Deutschland legen!',
+        art: const SlideNumberArt(),
+        colors: const [Color(0xFF29B6F6), Color(0xFF1A3D7C)],
+        progress: pictureLevels.isEmpty
+            ? null
+            : '${slideProgress.totalStars} / ${pictureLevels.length * 3}',
+        open: () => SlideModeScreen(progress: slideProgress, sound: sound),
       ),
     ];
   }
@@ -141,15 +156,21 @@ class MainMenuScreen extends StatelessWidget {
     final areaW = w - 2 * pad;
     final areaH = h - 2 * pad - headerHeight;
 
-    // Nebeneinander, wenn es passt (Querformat), sonst untereinander.
-    final landscape = areaW >= areaH;
-    final perRow = landscape ? cards : 1;
-    final rows = (cards / perRow).ceil();
-    var cardW = (areaW - gap * (perRow - 1)) / perRow;
-    var cardH = (areaH - gap * (rows - 1)) / rows;
-    // Seitenverhältnis begrenzen: etwas höher als breit.
-    cardW = min(cardW, cardH * 0.85);
-    cardH = min(cardH, cardW * 1.25);
+    // Spaltenzahl wählen, bei der die Karten am größten werden
+    // (Karten etwas höher als breit).
+    const aspect = 0.8;
+    var cardW = 0.0;
+    var cardH = 0.0;
+    for (var cols = 1; cols <= cards; cols++) {
+      final rows = (cards / cols).ceil();
+      var cw = (areaW - gap * (cols - 1)) / cols;
+      final ch = (areaH - gap * (rows - 1)) / rows;
+      cw = min(cw, ch * aspect);
+      if (cw > cardW) {
+        cardW = cw;
+        cardH = cw / aspect;
+      }
+    }
 
     return Stack(
       children: [

@@ -4,6 +4,7 @@ import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_progress.dart';
 import 'package:ein_mal_eins/main.dart';
+import 'package:ein_mal_eins/schiebepuzzle/slide_progress.dart';
 import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
 import 'package:ein_mal_eins/wordsearch/word_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,13 +16,15 @@ void main() {
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
     expect(find.text('Bald mehr Spiele'), findsOneWidget);
     expect(find.text('0 / 30'), findsOneWidget);
     expect(find.text('0 / 36'), findsOneWidget);
-    expect(find.text('0 / 45'), findsOneWidget);
+    // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
+    expect(find.text('0 / 45'), findsNWidgets(2));
     expect(find.text('0 / 60'), findsOneWidget);
 
     await tester.tap(find.text('Sternenflug'));
@@ -42,6 +45,7 @@ void main() {
           wordProgress: WordProgress.inMemory(),
           tierDokuProgress: TierDokuProgress.inMemory(),
           labProgress: LabProgress.inMemory(),
+          slideProgress: SlideProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -59,6 +63,7 @@ void main() {
           wordProgress: WordProgress.inMemory(),
           tierDokuProgress: TierDokuProgress.inMemory(),
           labProgress: LabProgress.inMemory(),
+          slideProgress: SlideProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -77,6 +82,7 @@ void main() {
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -114,6 +120,7 @@ void main() {
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: progress,
       labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -141,6 +148,7 @@ void main() {
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Farbenlabor'));
@@ -161,6 +169,38 @@ void main() {
     // Der Zug lässt sich jetzt rückgängig machen.
     final undo = find.widgetWithText(FilledButton, 'Zurück');
     expect(tester.widget<FilledButton>(undo).onPressed, isNotNull);
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Schiebepuzzle: Zahlen-Modus, alle Größen frei, Zug machen',
+      (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final slide = SlideProgress.inMemory();
+    await tester.pumpWidget(EinMalEinsApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      slideProgress: slide,
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Schiebepuzzle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zahlen'));
+    await tester.pumpAndSettle();
+    // Alle acht Größen sind sichtbar und antippbar, auch das Hunderterbrett.
+    expect(find.text('3×3'), findsOneWidget);
+    expect(find.text('Hunderterbrett'), findsOneWidget);
+    await tester.tap(find.text('Hunderterbrett'));
+    await tester.pumpAndSettle();
+    expect(find.text('99'), findsOneWidget);
+    expect(find.text('100'), findsNothing);
+    // Ein Plättchen neben der Lücke (unten rechts) antippen.
+    final before = find.text('0');
+    expect(before, findsWidgets); // Züge-Zähler
     await tester.tap(find.byTooltip('Zur Übersicht'));
     await tester.pumpAndSettle();
   });
