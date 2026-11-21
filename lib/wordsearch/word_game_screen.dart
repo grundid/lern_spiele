@@ -177,14 +177,15 @@ class _WordGameScreenState extends State<WordGameScreen>
       return Padding(
         padding: EdgeInsets.all(pad),
         child: Row(
+          // Wortliste links (mit Zurück-Knopf oben links), Feld rechts.
           children: [
+            Expanded(child: _buildPanel(unit)),
+            SizedBox(width: pad * 1.5),
             _WordGrid(
                 game: _game,
                 size: gridSize,
                 pulse: _pulse,
                 onDone: _onSelectionDone),
-            SizedBox(width: pad),
-            Expanded(child: _buildPanel(unit)),
           ],
         ),
       );
