@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('Hauptmenü führt zum Sternenflug und zurück', (tester) async {
-    await tester.pumpWidget(EinMalEinsApp(
+    await tester.pumpWidget(LernspieleApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
@@ -40,7 +40,7 @@ void main() {
   testWidgets('Ton lässt sich stummschalten', (tester) async {
     final sound = SoundService.disabled();
     await tester.pumpWidget(
-      EinMalEinsApp(
+      LernspieleApp(
           store: ProgressStore.inMemory(),
           wordProgress: WordProgress.inMemory(),
           tierDokuProgress: TierDokuProgress.inMemory(),
@@ -58,7 +58,7 @@ void main() {
   testWidgets('Musik lässt sich ausschalten', (tester) async {
     final sound = SoundService.disabled();
     await tester.pumpWidget(
-      EinMalEinsApp(
+      LernspieleApp(
           store: ProgressStore.inMemory(),
           wordProgress: WordProgress.inMemory(),
           tierDokuProgress: TierDokuProgress.inMemory(),
@@ -77,7 +77,7 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(EinMalEinsApp(
+    await tester.pumpWidget(LernspieleApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
@@ -115,7 +115,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final progress = TierDokuProgress.inMemory();
-    await tester.pumpWidget(EinMalEinsApp(
+    await tester.pumpWidget(LernspieleApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: progress,
@@ -143,7 +143,7 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(EinMalEinsApp(
+    await tester.pumpWidget(LernspieleApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),
@@ -179,7 +179,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final slide = SlideProgress.inMemory();
-    await tester.pumpWidget(EinMalEinsApp(
+    await tester.pumpWidget(LernspieleApp(
       store: ProgressStore.inMemory(),
       wordProgress: WordProgress.inMemory(),
       tierDokuProgress: TierDokuProgress.inMemory(),

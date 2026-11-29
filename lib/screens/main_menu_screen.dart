@@ -179,7 +179,7 @@ class MainMenuScreen extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                'Ein Mal Eins',
+                'Lernspiele',
                 style: TextStyle(
                   fontSize: titleSize,
                   height: 1.2,

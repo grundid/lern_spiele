@@ -16,7 +16,7 @@ Future<void> main() async {
   final labProgress = await LabProgress.load();
   final slideProgress = await SlideProgress.load();
   final sound = await SoundService.load();
-  runApp(EinMalEinsApp(
+  runApp(LernspieleApp(
     store: store,
     wordProgress: wordProgress,
     tierDokuProgress: tierDokuProgress,
@@ -26,8 +26,8 @@ Future<void> main() async {
   ));
 }
 
-class EinMalEinsApp extends StatelessWidget {
-  const EinMalEinsApp({
+class LernspieleApp extends StatelessWidget {
+  const LernspieleApp({
     super.key,
     required this.store,
     required this.wordProgress,
@@ -47,7 +47,7 @@ class EinMalEinsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ein Mal Eins',
+      title: 'Lernspiele',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
