@@ -4,6 +4,7 @@ import 'audio/sound_service.dart';
 import 'logic/progress_store.dart';
 import 'screens/main_menu_screen.dart';
 import 'farbenlabor/lab_progress.dart';
+import 'mengenmagnet/magnet_progress.dart';
 import 'schiebepuzzle/slide_progress.dart';
 import 'tierdoku/tierdoku_progress.dart';
 import 'wordsearch/word_progress.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   final tierDokuProgress = await TierDokuProgress.load();
   final labProgress = await LabProgress.load();
   final slideProgress = await SlideProgress.load();
+  final magnetProgress = await MagnetProgress.load();
   final sound = await SoundService.load();
   runApp(LernspieleApp(
     store: store,
@@ -22,6 +24,7 @@ Future<void> main() async {
     tierDokuProgress: tierDokuProgress,
     labProgress: labProgress,
     slideProgress: slideProgress,
+    magnetProgress: magnetProgress,
     sound: sound,
   ));
 }
@@ -34,6 +37,7 @@ class LernspieleApp extends StatelessWidget {
     required this.tierDokuProgress,
     required this.labProgress,
     required this.slideProgress,
+    required this.magnetProgress,
     required this.sound,
   });
 
@@ -42,6 +46,7 @@ class LernspieleApp extends StatelessWidget {
   final TierDokuProgress tierDokuProgress;
   final LabProgress labProgress;
   final SlideProgress slideProgress;
+  final MagnetProgress magnetProgress;
   final SoundService sound;
 
   @override
@@ -62,6 +67,7 @@ class LernspieleApp extends StatelessWidget {
         tierDokuProgress: tierDokuProgress,
         labProgress: labProgress,
         slideProgress: slideProgress,
+        magnetProgress: magnetProgress,
         sound: sound,
       ),
     );

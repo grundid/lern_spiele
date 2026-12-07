@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import '../audio/sound_service.dart';
 import '../logic/levels.dart';
 import '../logic/progress_store.dart';
+import '../mengenmagnet/blob_painter.dart';
+import '../mengenmagnet/magnet_level_screen.dart';
+import '../mengenmagnet/magnet_levels.dart';
+import '../mengenmagnet/magnet_progress.dart';
 import '../farbenlabor/lab_art.dart';
 import '../schiebepuzzle/slide_levels.dart';
 import '../schiebepuzzle/slide_progress.dart';
@@ -56,6 +60,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.tierDokuProgress,
     required this.labProgress,
     required this.slideProgress,
+    required this.magnetProgress,
     required this.sound,
   });
 
@@ -64,6 +69,7 @@ class MainMenuScreen extends StatelessWidget {
   final TierDokuProgress tierDokuProgress;
   final LabProgress labProgress;
   final SlideProgress slideProgress;
+  final MagnetProgress magnetProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -113,6 +119,14 @@ class MainMenuScreen extends StatelessWidget {
             : '${slideProgress.totalStars} / ${pictureLevels.length * 3}',
         open: () => SlideModeScreen(progress: slideProgress, sound: sound),
       ),
+      _GameEntry(
+        title: 'Mengenmagnet',
+        description: 'Führe zwei Mengen zur richtigen Summe zusammen!',
+        art: const MagnetArt(),
+        colors: const [Color(0xFFEC407A), Color(0xFF3A1F5C)],
+        progress: '${magnetProgress.totalStars} / ${magnetLevels.length * 3}',
+        open: () => MagnetLevelScreen(progress: magnetProgress, sound: sound),
+      ),
     ];
   }
 
@@ -129,8 +143,14 @@ class MainMenuScreen extends StatelessWidget {
         ),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable:
-                Listenable.merge([store, wordProgress, tierDokuProgress]),
+            listenable: Listenable.merge([
+              store,
+              wordProgress,
+              tierDokuProgress,
+              labProgress,
+              slideProgress,
+              magnetProgress,
+            ]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>
                   _buildLayout(context, constraints),
@@ -276,13 +296,17 @@ class _GameCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: u * 4),
-                  Text(
-                    game.title,
-                    style: TextStyle(
-                      fontSize: u * 11,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      game.title,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: u * 11,
+                        height: 1.1,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   SizedBox(height: u * 1.5),

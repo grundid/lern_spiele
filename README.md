@@ -14,6 +14,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **TierDoku** | Logikrätsel: in jeder Zeile, Spalte und Farbregion genau ein Tier, keine zwei Tiere berühren sich | 15 Level, 5×5 bis 8×8 |
 | **Farbenlabor** | Farben umgießen, bis jedes Glas nur eine Farbe enthält | 20 Level |
 | **Schiebepuzzle** | Zahlen ordnen (3×3 bis zum Hunderterbrett) oder Bilder aus Deutschland zusammensetzen | 8 Zahlen-Größen, 15 Bilder |
+| **Mengenmagnet** | Zwei Kugelmengen zur Zielsumme zusammenführen | 10 Level, Summen 3 bis 17 |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -54,6 +55,19 @@ Rückgängig und ein Zusatzglas als Hilfe.
   nach freigeschaltet werden. Bildnachweise stehen in der App und in
   `design/BILDNACHWEISE.md`.
 
+### Mengenmagnet
+
+- Kugelmengen (wie Moleküle, in Fünfergruppen) treiben langsam durchs Feld.
+  Gleiche Mengen haben immer die gleiche Farbe.
+- Hält man eine Menge fest, wird sie magnetisch: Sie zieht eine Menge an,
+  die zusammen die Zielsumme ergibt, und stößt alle anderen ab. Der Magnet
+  wird mit jedem Level schwächer.
+- Passende Mengen verschmelzen zur Form der Summe (3 + 4 sieht danach aus
+  wie die 7); die App liest „3 und 4 sind 7“ vor.
+- Neue Mengen kommen langsam von oben. Läuft das Feld voll, endet das Spiel.
+- Zielsummen 3, 5, 7, 10, 11, 12, 13, 14, 15, 17 mit 20 bis 100 Paaren pro
+  Level; alle Level sind von Anfang an offen.
+
 ## Starten
 
 ```bash
@@ -72,6 +86,7 @@ flutter test     # Logik- und Widget-Tests
 | `lib/tierdoku/` | TierDoku |
 | `lib/farbenlabor/` | Farbenlabor |
 | `lib/schiebepuzzle/` | Schiebepuzzle |
+| `lib/mengenmagnet/` | Mengenmagnet |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
 | `assets/` | Sounds, Musik, Bilder |

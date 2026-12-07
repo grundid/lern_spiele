@@ -4,6 +4,7 @@ import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_progress.dart';
 import 'package:ein_mal_eins/main.dart';
+import 'package:ein_mal_eins/mengenmagnet/magnet_progress.dart';
 import 'package:ein_mal_eins/schiebepuzzle/slide_progress.dart';
 import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
 import 'package:ein_mal_eins/wordsearch/word_progress.dart';
@@ -17,11 +18,13 @@ void main() {
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
     expect(find.text('Bald mehr Spiele'), findsOneWidget);
-    expect(find.text('0 / 30'), findsOneWidget);
+    // Sternenflug und Mengenmagnet haben je 10 Level.
+    expect(find.text('0 / 30'), findsNWidgets(2));
     expect(find.text('0 / 36'), findsOneWidget);
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
@@ -46,6 +49,7 @@ void main() {
           tierDokuProgress: TierDokuProgress.inMemory(),
           labProgress: LabProgress.inMemory(),
           slideProgress: SlideProgress.inMemory(),
+          magnetProgress: MagnetProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -64,6 +68,7 @@ void main() {
           tierDokuProgress: TierDokuProgress.inMemory(),
           labProgress: LabProgress.inMemory(),
           slideProgress: SlideProgress.inMemory(),
+          magnetProgress: MagnetProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -83,6 +88,7 @@ void main() {
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -121,6 +127,7 @@ void main() {
       tierDokuProgress: progress,
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -149,6 +156,7 @@ void main() {
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Farbenlabor'));
@@ -185,6 +193,7 @@ void main() {
       tierDokuProgress: TierDokuProgress.inMemory(),
       labProgress: LabProgress.inMemory(),
       slideProgress: slide,
+      magnetProgress: MagnetProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Schiebepuzzle'));
@@ -203,5 +212,35 @@ void main() {
     expect(before, findsWidgets); // Züge-Zähler
     await tester.tap(find.byTooltip('Zur Übersicht'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Mengenmagnet: Level öffnen, Feld läuft, zurück', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(LernspieleApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Mengenmagnet'));
+    await tester.pumpAndSettle();
+    // Alle zehn Summen sind offen.
+    expect(find.text('Level 10'), findsOneWidget);
+    expect(find.text('17'), findsOneWidget);
+    await tester.tap(find.text('Level 1'));
+    // Das Spielfeld läuft dauerhaft – nicht auf Ruhe warten.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Bilde immer'), findsOneWidget);
+    expect(find.text('Paare  0 / 20'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level 10'), findsOneWidget);
   });
 }
