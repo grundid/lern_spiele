@@ -10,6 +10,7 @@ import 'mengenmagnet/magnet_progress.dart';
 import 'schiebepuzzle/slide_progress.dart';
 import 'tierdoku/tierdoku_progress.dart';
 import 'wordsearch/word_progress.dart';
+import 'zahlenjagd/hunt_progress.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,7 @@ Future<void> main() async {
   final magnetProgress = await MagnetProgress.load();
   final letterProgress = await LetterProgress.load();
   final traceProgress = await TraceProgress.load();
+  final huntProgress = await HuntProgress.load();
   final sound = await SoundService.load();
   runApp(LernspieleApp(
     store: store,
@@ -31,6 +33,7 @@ Future<void> main() async {
     magnetProgress: magnetProgress,
     letterProgress: letterProgress,
     traceProgress: traceProgress,
+    huntProgress: huntProgress,
     sound: sound,
   ));
 }
@@ -46,6 +49,7 @@ class LernspieleApp extends StatelessWidget {
     required this.magnetProgress,
     required this.letterProgress,
     required this.traceProgress,
+    required this.huntProgress,
     required this.sound,
   });
 
@@ -57,6 +61,7 @@ class LernspieleApp extends StatelessWidget {
   final MagnetProgress magnetProgress;
   final LetterProgress letterProgress;
   final TraceProgress traceProgress;
+  final HuntProgress huntProgress;
   final SoundService sound;
 
   @override
@@ -80,6 +85,7 @@ class LernspieleApp extends StatelessWidget {
         magnetProgress: magnetProgress,
         letterProgress: letterProgress,
         traceProgress: traceProgress,
+        huntProgress: huntProgress,
         sound: sound,
       ),
     );

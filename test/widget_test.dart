@@ -10,6 +10,8 @@ import 'package:ein_mal_eins/mengenmagnet/magnet_progress.dart';
 import 'package:ein_mal_eins/schiebepuzzle/slide_progress.dart';
 import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
 import 'package:ein_mal_eins/wordsearch/word_progress.dart';
+import 'package:ein_mal_eins/zahlenjagd/hunt_progress.dart';
+import 'package:ein_mal_eins/zahlenjagd/hunt_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -23,12 +25,13 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
     expect(find.text('Bald mehr Spiele'), findsOneWidget);
-    // Sternenflug und Mengenmagnet haben je 10 Level.
-    expect(find.text('0 / 30'), findsNWidgets(2));
+    // Sternenflug, Mengenmagnet und Zahlenjagd haben je 10 Level.
+    expect(find.text('0 / 30'), findsNWidgets(3));
     expect(find.text('0 / 36'), findsOneWidget);
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
@@ -58,6 +61,7 @@ void main() {
           magnetProgress: MagnetProgress.inMemory(),
           letterProgress: LetterProgress.inMemory(),
           traceProgress: TraceProgress.inMemory(),
+          huntProgress: HuntProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -79,6 +83,7 @@ void main() {
           magnetProgress: MagnetProgress.inMemory(),
           letterProgress: LetterProgress.inMemory(),
           traceProgress: TraceProgress.inMemory(),
+          huntProgress: HuntProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -101,6 +106,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -142,6 +148,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -173,6 +180,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Farbenlabor'));
@@ -212,6 +220,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Schiebepuzzle'));
@@ -245,6 +254,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Mengenmagnet'));
@@ -278,6 +288,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: letters,
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Buchstabensuche'));
@@ -315,6 +326,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Nachspuren'));
@@ -344,6 +356,7 @@ void main() {
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
       traceProgress: trace,
+      huntProgress: HuntProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Nachspuren'));
@@ -367,5 +380,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Wie heißt du?'), findsNothing);
     expect(find.text('Mein Name'), findsOneWidget);
+  });
+
+  testWidgets('Zahlenjagd: Level öffnen und richtig tippen', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(LernspieleApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
+      huntProgress: HuntProgress.inMemory(),
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Zahlenjagd'));
+    await tester.pumpAndSettle();
+    expect(find.text('Master'), findsOneWidget);
+    await tester.tap(find.text('Level 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('+ 2'), findsOneWidget);
+    expect(find.text('0 + 2 = ?'), findsOneWidget);
+    expect(find.text('10'), findsOneWidget); // Ziel
+
+    // Auf die 2 der Hundertertafel tippen.
+    final paint = find.byWidgetPredicate((w) =>
+        w is CustomPaint &&
+        w.painter.runtimeType.toString() == '_BoardPainter');
+    final box = tester.getRect(paint);
+    final board = HuntBoard(box.size);
+    await tester.tapAt(box.topLeft + board.rectOf(2).center);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('2 + 2 = ?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Master'), findsOneWidget);
   });
 }

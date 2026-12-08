@@ -30,6 +30,9 @@ import '../wordsearch/word_level_screen.dart';
 import '../wordsearch/word_levels.dart';
 import '../wordsearch/word_progress.dart';
 import '../wordsearch/word_search_art.dart';
+import '../zahlenjagd/hunt_levels.dart';
+import '../zahlenjagd/hunt_progress.dart';
+import '../zahlenjagd/hunt_screen.dart';
 import 'level_select_screen.dart';
 
 /// Ein Spiel im Hauptmenü. Neue Spiele werden in [MainMenuScreen._games]
@@ -68,6 +71,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.magnetProgress,
     required this.letterProgress,
     required this.traceProgress,
+    required this.huntProgress,
     required this.sound,
   });
 
@@ -79,6 +83,7 @@ class MainMenuScreen extends StatelessWidget {
   final MagnetProgress magnetProgress;
   final LetterProgress letterProgress;
   final TraceProgress traceProgress;
+  final HuntProgress huntProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -170,6 +175,14 @@ class MainMenuScreen extends StatelessWidget {
           ),
         ),
       ),
+      _GameEntry(
+        title: 'Zahlenjagd',
+        description: 'Spring über die Hundertertafel bis zur Zielzahl!',
+        art: const HuntArt(),
+        colors: const [Color(0xFF26C6DA), Color(0xFF0F2D4A)],
+        progress: '${huntProgress.totalStars} / ${huntLevels.length * 3}',
+        open: () => HuntLevelScreen(progress: huntProgress, sound: sound),
+      ),
     ];
   }
 
@@ -195,6 +208,7 @@ class MainMenuScreen extends StatelessWidget {
               magnetProgress,
               letterProgress,
               traceProgress,
+              huntProgress,
             ]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>

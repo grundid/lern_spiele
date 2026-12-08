@@ -15,8 +15,9 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Farbenlabor** | Farben umgießen, bis jedes Glas nur eine Farbe enthält | 20 Level |
 | **Schiebepuzzle** | Zahlen ordnen (3×3 bis zum Hunderterbrett) oder Bilder aus Deutschland zusammensetzen | 8 Zahlen-Größen, 15 Bilder |
 | **Mengenmagnet** | Zwei Kugelmengen zur Zielsumme zusammenführen | 10 Level, Summen 3 bis 17 |
-| **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü, dazu „Mein Name“ |
+| **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü |
 | **Nachspuren** | Gepunktete Buchstaben mit Finger oder Stift nachzeichnen | 29 Level: A–Z, Ä, Ö, Ü, dazu „Mein Name“ |
+| **Zahlenjagd** | Von 0 aus mit Plus-Sprüngen über die Hundertertafel zur Zielzahl | 9 Grundübungen + Masterlevel |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -123,6 +124,28 @@ Rückgängig und ein Zusatzglas als Hilfe.
 - Sterne nach der durchschnittlichen Genauigkeit aller acht Buchstaben
   (Anteil der Linie auf der Spur).
 
+### Zahlenjagd
+
+- Auf der Hundertertafel (1–100, links daneben das Startfeld 0) ist eine
+  Zielzahl gelb markiert. Angezeigt wird eine Zahl (höchstens 19), die man
+  zur aktuellen Zahl addiert; das Ergebnis tippt man auf der Tafel an.
+  Alle bisher erreichten Zahlen bleiben grün markiert, die Zahlen dazwischen
+  hellgrün; die aktuelle Zahl ist dunkel umrandet.
+- Die Zahlen einer Runde ergeben zusammen genau die Zielzahl. Jedes Level hat
+  drei Zielzahlen, der Masterlevel fünf.
+- Level 1–7: immer dieselbe Zahl (+2, +3, +4, +5, +10, +9, +11), mit Tipps
+  zum Weg auf der Tafel bei +10, +9 und +11. Level 8: gemischt +1 bis +9,
+  Level 9: gemischt +10 bis +19. Master: Zielzahl (40–100) und Zahlen
+  (1–19) gewürfelt.
+- Ein falscher Tipp färbt das Feld kurz rot; nach zwei Fehlern bei derselben
+  Aufgabe leuchtet das richtige Feld grün.
+- Das Spiel läuft auf Zeit: Unter der Tafel läuft pro Aufgabe ein
+  Timer-Strahl ab, in den Übungsleveln 10 Sekunden, im Masterlevel 5
+  Sekunden. Ist die Zeit um, ist das Level verloren („Die Zeit ist um!“,
+  Nochmal oder Zur Übersicht).
+- Keine Sprachausgabe in diesem Spiel, nur Soundeffekte und Musik.
+- Sterne nach Fehlern: 0 = 3 Sterne, bis 2 = 2 Sterne, sonst 1 Stern.
+
 ## Starten
 
 ```bash
@@ -144,6 +167,7 @@ flutter test     # Logik- und Widget-Tests
 | `lib/mengenmagnet/` | Mengenmagnet |
 | `lib/buchstaben/` | Buchstabensuche (und gemeinsame Buchstabenauswahl) |
 | `lib/nachspuren/` | Nachspuren |
+| `lib/zahlenjagd/` | Zahlenjagd |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
 | `assets/` | Sounds, Musik, Bilder, Schrift |
