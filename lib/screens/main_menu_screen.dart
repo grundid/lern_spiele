@@ -7,6 +7,8 @@ import '../buchstaben/letter_level_screen.dart';
 import '../buchstaben/letter_levels.dart';
 import '../buchstaben/letter_progress.dart';
 import '../logic/levels.dart';
+import '../nachspuren/trace_progress.dart';
+import '../nachspuren/trace_screen.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/blob_painter.dart';
 import '../mengenmagnet/magnet_level_screen.dart';
@@ -65,6 +67,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.slideProgress,
     required this.magnetProgress,
     required this.letterProgress,
+    required this.traceProgress,
     required this.sound,
   });
 
@@ -75,6 +78,7 @@ class MainMenuScreen extends StatelessWidget {
   final SlideProgress slideProgress;
   final MagnetProgress magnetProgress;
   final LetterProgress letterProgress;
+  final TraceProgress traceProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -138,7 +142,28 @@ class MainMenuScreen extends StatelessWidget {
         art: const LetterArt(),
         colors: const [Color(0xFFFF8A65), Color(0xFF5D2A42)],
         progress: '${letterProgress.totalStars} / ${letterLevels.length * 3}',
-        open: () => LetterLevelScreen(progress: letterProgress, sound: sound),
+        open: () =>
+            LetterLevelScreen.search(progress: letterProgress, sound: sound),
+      ),
+      _GameEntry(
+        title: 'Nachspuren',
+        description: 'Fahre die Punkte nach und schreibe den Buchstaben!',
+        art: const TraceArt(),
+        colors: const [Color(0xFFFFCA28), Color(0xFF6D4C41)],
+        progress: '${traceProgress.totalStars} / ${letterLevels.length * 3}',
+        open: () => LetterLevelScreen(
+          title: 'Nachspuren',
+          subtitle: 'Fahre die Punkte mit dem Finger oder Stift nach!',
+          progress: traceProgress,
+          starsFor: traceProgress.starsFor,
+          sound: sound,
+          background: traceBackground,
+          openLevel: (level) => TraceScreen(
+            level: level,
+            progress: traceProgress,
+            sound: sound,
+          ),
+        ),
       ),
     ];
   }
@@ -164,6 +189,7 @@ class MainMenuScreen extends StatelessWidget {
               slideProgress,
               magnetProgress,
               letterProgress,
+              traceProgress,
             ]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>

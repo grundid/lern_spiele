@@ -5,6 +5,7 @@ import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_progress.dart';
 import 'package:ein_mal_eins/main.dart';
+import 'package:ein_mal_eins/nachspuren/trace_progress.dart';
 import 'package:ein_mal_eins/mengenmagnet/magnet_progress.dart';
 import 'package:ein_mal_eins/schiebepuzzle/slide_progress.dart';
 import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
@@ -21,6 +22,7 @@ void main() {
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
@@ -31,8 +33,8 @@ void main() {
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
     expect(find.text('0 / 60'), findsOneWidget);
-    // Buchstabensuche: 29 Buchstaben.
-    expect(find.text('0 / 87'), findsOneWidget);
+    // Buchstabensuche und Nachspuren.
+    expect(find.text('0 / 87'), findsNWidgets(2));
 
     await tester.tap(find.text('Sternenflug'));
     await tester.pumpAndSettle();
@@ -55,6 +57,7 @@ void main() {
           slideProgress: SlideProgress.inMemory(),
           magnetProgress: MagnetProgress.inMemory(),
           letterProgress: LetterProgress.inMemory(),
+          traceProgress: TraceProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -75,6 +78,7 @@ void main() {
           slideProgress: SlideProgress.inMemory(),
           magnetProgress: MagnetProgress.inMemory(),
           letterProgress: LetterProgress.inMemory(),
+          traceProgress: TraceProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -96,6 +100,7 @@ void main() {
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -136,6 +141,7 @@ void main() {
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -166,6 +172,7 @@ void main() {
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Farbenlabor'));
@@ -204,6 +211,7 @@ void main() {
       slideProgress: slide,
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Schiebepuzzle'));
@@ -236,6 +244,7 @@ void main() {
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Mengenmagnet'));
@@ -268,6 +277,7 @@ void main() {
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
       letterProgress: letters,
+      traceProgress: TraceProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Buchstabensuche'));
@@ -290,5 +300,33 @@ void main() {
     expect(find.text('Ganz ohne Fehler!'), findsOneWidget);
     expect(letters.starsFor(2), 3);
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('Nachspuren: Buchstabe öffnen und zurück', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(LernspieleApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
+      traceProgress: TraceProgress.inMemory(),
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Nachspuren'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fahre die Punkte mit dem Finger oder Stift nach!'),
+        findsOneWidget);
+    await tester.tap(find.text('Mm', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Buchstabe M'), findsOneWidget);
+    expect(find.text('Löschen'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nachspuren'), findsOneWidget);
   });
 }

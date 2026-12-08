@@ -8,22 +8,51 @@ import 'letter_game_screen.dart';
 import 'letter_levels.dart';
 import 'letter_progress.dart';
 
-/// Buchstabensuche: Auswahl des Buchstabens. Alle Buchstaben sind offen.
+/// Auswahl des Buchstabens (Buchstabensuche, Nachspuren). Alle Buchstaben
+/// sind offen.
 class LetterLevelScreen extends StatelessWidget {
   const LetterLevelScreen({
     super.key,
+    required this.title,
+    required this.subtitle,
     required this.progress,
+    required this.starsFor,
+    required this.openLevel,
     required this.sound,
+    this.background = letterBackground,
   });
 
-  final LetterProgress progress;
+  /// Auswahl für die Buchstabensuche.
+  factory LetterLevelScreen.search({
+    required LetterProgress progress,
+    required SoundService sound,
+  }) =>
+      LetterLevelScreen(
+        title: 'Buchstabensuche',
+        subtitle: 'Finde die großen und kleinen Buchstaben!',
+        progress: progress,
+        starsFor: progress.starsFor,
+        sound: sound,
+        openLevel: (level) => LetterGameScreen(
+          level: level,
+          progress: progress,
+          sound: sound,
+        ),
+      );
+
+  final String title;
+  final String subtitle;
+  final Listenable progress;
+  final int Function(int level) starsFor;
+  final Widget Function(LetterLevel level) openLevel;
   final SoundService sound;
+  final Gradient background;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: letterBackground),
+        decoration: BoxDecoration(gradient: background),
         child: SafeArea(
           child: ListenableBuilder(
             listenable: progress,
@@ -70,7 +99,7 @@ class LetterLevelScreen extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                'Buchstabensuche',
+                title,
                 style: TextStyle(
                   fontSize: titleSize,
                   height: 1.2,
@@ -79,7 +108,7 @@ class LetterLevelScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                'Finde die großen und kleinen Buchstaben!',
+                subtitle,
                 style: TextStyle(fontSize: subtitleSize, color: Colors.white70),
               ),
               SizedBox(height: unit * 3),
@@ -95,14 +124,10 @@ class LetterLevelScreen extends StatelessWidget {
                           _LetterLevelCard(
                             level: level,
                             size: size,
-                            stars: progress.starsFor(level.number),
+                            stars: starsFor(level.number),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => LetterGameScreen(
-                                  level: level,
-                                  progress: progress,
-                                  sound: sound,
-                                ),
+                                builder: (_) => openLevel(level),
                               ),
                             ),
                           ),

@@ -29,3 +29,6 @@ flutter:
     - family: Grundschrift
       fonts:
         - asset: assets/fonts/Grundschrift-Regular.otf
+    - family: GrundschriftPunkt
+      fonts:
+        - asset: assets/fonts/Grundschrift-Punkt.otf

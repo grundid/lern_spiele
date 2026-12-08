@@ -16,6 +16,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Schiebepuzzle** | Zahlen ordnen (3×3 bis zum Hunderterbrett) oder Bilder aus Deutschland zusammensetzen | 8 Zahlen-Größen, 15 Bilder |
 | **Mengenmagnet** | Zwei Kugelmengen zur Zielsumme zusammenführen | 10 Level, Summen 3 bis 17 |
 | **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü |
+| **Nachspuren** | Gepunktete Buchstaben mit Finger oder Stift nachzeichnen | 29 Level: A–Z, Ä, Ö, Ü |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -84,6 +85,20 @@ Rückgängig und ein Zusatzglas als Hilfe.
   (CC BY 3.0, `assets/fonts/`). Die Namensnennung steht unten in der
   Buchstabenauswahl.
 
+### Nachspuren
+
+- Pro Buchstabe erst den großen, dann den kleinen Buchstaben nachspuren –
+  mit dem Finger oder dem Apple Pencil. Sobald ein Stift benutzt wird,
+  zählen Finger nicht mehr (Handballen auf dem Display).
+- Auf einem Blatt mit Lineatur liegt der Buchstabe als helle Spur
+  (Grundschrift Regular), darüber die Punkte mit dickem Anfangspunkt
+  (Grundschrift Punkt).
+- Geprüft wird an der Mittellinie der Spur: Seitlich darf die Linie etwas
+  danebenliegen, aber kein Stück darf fehlen (z. B. der Querstrich beim A,
+  i-Punkt, Umlautpunkte). Ist zu viel neben der Spur gekritzelt, heißt es
+  „noch einmal“. Reihenfolge und Richtung der Striche werden nicht geprüft.
+- Sterne nach Genauigkeit (Anteil der Linie auf der Spur).
+
 ## Starten
 
 ```bash
@@ -103,7 +118,8 @@ flutter test     # Logik- und Widget-Tests
 | `lib/farbenlabor/` | Farbenlabor |
 | `lib/schiebepuzzle/` | Schiebepuzzle |
 | `lib/mengenmagnet/` | Mengenmagnet |
-| `lib/buchstaben/` | Buchstabensuche |
+| `lib/buchstaben/` | Buchstabensuche (und gemeinsame Buchstabenauswahl) |
+| `lib/nachspuren/` | Nachspuren |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
 | `assets/` | Sounds, Musik, Bilder, Schrift |

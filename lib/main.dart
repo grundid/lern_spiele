@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'audio/sound_service.dart';
 import 'buchstaben/letter_progress.dart';
 import 'logic/progress_store.dart';
+import 'nachspuren/trace_progress.dart';
 import 'screens/main_menu_screen.dart';
 import 'farbenlabor/lab_progress.dart';
 import 'mengenmagnet/magnet_progress.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
   final slideProgress = await SlideProgress.load();
   final magnetProgress = await MagnetProgress.load();
   final letterProgress = await LetterProgress.load();
+  final traceProgress = await TraceProgress.load();
   final sound = await SoundService.load();
   runApp(LernspieleApp(
     store: store,
@@ -28,6 +30,7 @@ Future<void> main() async {
     slideProgress: slideProgress,
     magnetProgress: magnetProgress,
     letterProgress: letterProgress,
+    traceProgress: traceProgress,
     sound: sound,
   ));
 }
@@ -42,6 +45,7 @@ class LernspieleApp extends StatelessWidget {
     required this.slideProgress,
     required this.magnetProgress,
     required this.letterProgress,
+    required this.traceProgress,
     required this.sound,
   });
 
@@ -52,6 +56,7 @@ class LernspieleApp extends StatelessWidget {
   final SlideProgress slideProgress;
   final MagnetProgress magnetProgress;
   final LetterProgress letterProgress;
+  final TraceProgress traceProgress;
   final SoundService sound;
 
   @override
@@ -74,6 +79,7 @@ class LernspieleApp extends StatelessWidget {
         slideProgress: slideProgress,
         magnetProgress: magnetProgress,
         letterProgress: letterProgress,
+        traceProgress: traceProgress,
         sound: sound,
       ),
     );
