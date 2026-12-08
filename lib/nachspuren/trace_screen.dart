@@ -45,6 +45,7 @@ const tracePenColors = [
   Color(0xFF212121), // Schwarz
 ];
 const _inkDone = Color(0xFF43A047);
+const _gold = Color(0xFFFFB300);
 
 /// Darunter liegt zu viel neben der Spur: noch einmal versuchen.
 const traceMinAccuracy = 0.55;
@@ -55,6 +56,14 @@ int traceStars(double accuracy) =>
 
 /// So oft wird jeder Buchstabe pro Schritt nachgespurt (2 × 2 Felder).
 const traceRepeats = 4;
+
+/// Lage der Felder, für die Ansage des schönsten Buchstabens.
+const traceSlotNames = [
+  'oben links',
+  'oben rechts',
+  'unten links',
+  'unten rechts'
+];
 
 /// Lage des Buchstabens in einem Feld des Schreibblatts (quadratisch,
 /// Kantenlänge [size]): Schriftgröße und Schreiblinien.
@@ -94,10 +103,13 @@ class TraceLayout {
   }
 
   /// Rastert die Spur (Grundschrift Regular) auf [cells] × [cells] Zellen.
-  Future<List<bool>> buildTarget(String letter) async {
+  Future<List<bool>> buildTarget(
+    String letter, {
+    String family = grundschrift,
+  }) async {
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec)..scale(1 / cell);
-    paintGlyph(canvas, glyph(letter, grundschrift, Colors.black));
+    paintGlyph(canvas, glyph(letter, family, Colors.black));
     final image = await rec.endRecording().toImage(cells, cells);
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     image.dispose();
@@ -118,6 +130,14 @@ class TraceLayout {
 
   Future<TraceChecker> buildChecker(String letter) async =>
       checkerFor(await buildTarget(letter));
+
+  /// Der dicke Anfangspunkt aus dem Schnitt „Punkt“ (in Rasterzellen).
+  Future<StartDot?> buildStartDot(String letter) async => findStartDot(
+      await buildTarget(letter, family: grundschriftPunkt), cells, cells);
+
+  /// Spielraum um den Anfangspunkt (in Rasterzellen), damit ihn auch ein
+  /// Kinderfinger sicher trifft.
+  double get startSlack => fontSize * 0.07 / cell;
 }
 
 /// Ein Feld des Schreibblatts mit einem Buchstaben zum Nachspuren.
@@ -133,8 +153,18 @@ class _Slot {
   /// Farbe je Strich (gleich lang wie [strokes]).
   final List<Color> colors = [];
   TraceChecker? checker;
+  StartDot? start;
+
+  /// Kurz hervorgehoben, wenn nicht beim Anfangspunkt begonnen wurde.
+  bool hint = false;
   bool done = false;
   double accuracy = 0;
+
+  /// Gesamtnote ([TraceChecker.quality]) zum Küren des schönsten Buchstabens.
+  double quality = 0;
+
+  /// Der schönste der vier Buchstaben dieses Schritts.
+  bool best = false;
 
   void clear() {
     strokes.clear();
@@ -191,6 +221,9 @@ class _TraceScreenState extends State<TraceScreen> {
 
   /// Schritt gerade geschafft (alles grün, keine Eingabe) bzw. Hinweistext.
   bool _stepDone = false;
+
+  /// Lob nach einem Schritt (welcher Buchstabe am schönsten ist).
+  String? _praise;
   String? _message;
   final List<Timer> _timers = [];
 
@@ -251,9 +284,15 @@ class _TraceScreenState extends State<TraceScreen> {
     _pointer = null;
     final gen = ++_targetGeneration;
     final slots = _slots;
-    layout.buildTarget(_letter).then((target) {
+    Future.wait([
+      layout.buildTarget(_letter),
+      layout.buildStartDot(_letter),
+    ]).then((r) {
       if (!mounted || gen != _targetGeneration) return;
+      final target = r[0] as List<bool>;
+      final start = r[1] as StartDot?;
       for (final slot in slots) {
+        slot.start = start;
         slot.checker = layout.checkerFor(target);
         // Bereits Gezeichnetes nachtragen.
         slot.replay(layout.cell);
@@ -290,15 +329,41 @@ class _TraceScreenState extends State<TraceScreen> {
     final row = (e.localPosition.dy / s).floor().clamp(0, 1);
     final slot = _slots[row * 2 + col];
     if (slot.done) return;
+    final p = e.localPosition - slot.origin;
+    // Der erste Strich muss beim dicken Anfangspunkt beginnen.
+    final start = slot.start;
+    if (slot.strokes.isEmpty &&
+        start != null &&
+        !start.contains(p / layout.cell, slack: layout.startSlack)) {
+      _wrongStart(slot);
+      return;
+    }
     _pointer = e.pointer;
     _active = slot;
-    final p = e.localPosition - slot.origin;
     setState(() {
       _message = null;
       slot.strokes.add([p]);
       slot.colors.add(_penColor);
     });
     slot.checker?.addPoint(p / layout.cell);
+  }
+
+  DateTime? _lastStartHint;
+
+  void _wrongStart(_Slot slot) {
+    widget.sound.play(Sfx.wrong);
+    // Nicht bei jedem Antippen erneut vorlesen.
+    final now = DateTime.now();
+    if (_lastStartHint == null ||
+        now.difference(_lastStartHint!) > const Duration(seconds: 4)) {
+      _lastStartHint = now;
+      widget.sound.say('Fang beim dicken Punkt an!', interrupt: true);
+    }
+    setState(() {
+      _message = 'Fang beim dicken Punkt an!';
+      slot.hint = true;
+    });
+    _later(1200, () => setState(() => slot.hint = false));
   }
 
   void _move(PointerMoveEvent e) {
@@ -333,19 +398,31 @@ class _TraceScreenState extends State<TraceScreen> {
     setState(() {
       slot.done = true;
       slot.accuracy = c.accuracy;
+      slot.quality = c.quality;
     });
     if (_slotsDone < _slots.length) return;
 
     _accuracies.addAll(_slots.map((s) => s.accuracy));
-    widget.sound.say('Super!', interrupt: true);
+    // Den schönsten der vier Buchstaben küren.
+    var best = 0;
+    for (var i = 1; i < _slots.length; i++) {
+      if (_slots[i].quality > _slots[best].quality) best = i;
+    }
+    final where = traceSlotNames[best];
+    widget.sound.say(
+      'Super! Am schönsten ist der Buchstabe $where.',
+      interrupt: true,
+    );
     setState(() {
+      _slots[best].best = true;
+      _praise = 'Am schönsten: $where!';
       _stepsDone++;
       _stepDone = true;
     });
     if (_finished) {
-      _later(900, _onFinished);
+      _later(3000, _onFinished);
     } else {
-      _later(1500, () {
+      _later(3500, () {
         setState(() {
           _step = 1;
           _stepDone = false;
@@ -441,6 +518,8 @@ class _TraceScreenState extends State<TraceScreen> {
                 s.strokes.length,
                 s.strokes.isEmpty ? 0 : s.strokes.last.length,
                 s.done,
+                s.hint,
+                s.best,
               ],
             ]),
           ),
@@ -588,7 +667,7 @@ class _TraceScreenState extends State<TraceScreen> {
                 child: Text(
                   _message ??
                       (_stepDone
-                          ? 'Super!'
+                          ? (_praise ?? 'Super!')
                           : 'Fang beim dicken Punkt an und fahre die Punkte nach.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -596,7 +675,7 @@ class _TraceScreenState extends State<TraceScreen> {
                     fontWeight: FontWeight.bold,
                     color: _message != null
                         ? const Color(0xFFFFAB91)
-                        : (_stepDone ? const Color(0xFFA5D6A7) : Colors.white),
+                        : (_stepDone ? const Color(0xFFFFD54F) : Colors.white),
                   ),
                 ),
               ),
@@ -785,28 +864,47 @@ class _SheetPainter extends CustomPainter {
       canvas.save();
       canvas.translate(slot.origin.dx, slot.origin.dy);
       canvas.clipRect(Offset.zero & Size.square(s));
-      if (slot.done) {
+      if (slot.best) {
+        // Der schönste Buchstabe: golden umrandet, mit Pokal.
+        canvas.drawRect(
+          Offset.zero & Size.square(s),
+          Paint()..color = const Color(0x33FFC107),
+        );
+        canvas.drawRect(
+          (Offset.zero & Size.square(s)).deflate(s * 0.02),
+          Paint()
+            ..color = _gold
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = s * 0.025,
+        );
+        _paintIcon(canvas, Icons.emoji_events, _gold, s * 0.18,
+            Offset(s * 0.78, s * 0.03));
+      } else if (slot.done) {
         canvas.drawRect(
           Offset.zero & Size.square(s),
           Paint()..color = const Color(0x1443A047),
         );
         // Häkchen oben rechts im geschafften Feld.
-        final check = TextPainter(
-          textDirection: TextDirection.ltr,
-          text: TextSpan(
-            text: String.fromCharCode(Icons.check_circle.codePoint),
-            style: TextStyle(
-              fontFamily: Icons.check_circle.fontFamily,
-              package: Icons.check_circle.fontPackage,
-              fontSize: s * 0.13,
-              color: _inkDone,
-            ),
-          ),
-        )..layout();
-        check.paint(canvas, Offset(s * 0.83, s * 0.04));
+        _paintIcon(canvas, Icons.check_circle, _inkDone, s * 0.13,
+            Offset(s * 0.83, s * 0.04));
       }
       layout.paintGlyph(canvas, track);
       layout.paintGlyph(canvas, dots);
+      final start = slot.start;
+      if (slot.hint && start != null) {
+        // Anfangspunkt hervorheben.
+        final c = start.center * layout.cell;
+        final r = start.radius * layout.cell;
+        canvas.drawCircle(c, r * 2.4, Paint()..color = const Color(0x55FFB300));
+        canvas.drawCircle(
+          c,
+          r * 2.4,
+          Paint()
+            ..color = const Color(0xFFFF8F00)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.35,
+        );
+      }
 
       final ink = Paint()
         ..strokeWidth = layout.inkWidth
@@ -829,6 +927,24 @@ class _SheetPainter extends CustomPainter {
       }
       canvas.restore();
     }
+  }
+
+  static void _paintIcon(
+      Canvas canvas, IconData icon, Color color, double size, Offset at) {
+    TextPainter(
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: size,
+          color: color,
+        ),
+      ),
+    )
+      ..layout()
+      ..paint(canvas, at);
   }
 
   @override

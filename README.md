@@ -93,6 +93,11 @@ Rückgängig und ein Zusatzglas als Hilfe.
   (Handballen auf dem Display).
 - Jedes Feld wird für sich geprüft und bekommt ein grünes Häkchen, sobald
   es geschafft ist.
+- Sind alle vier Felder geschafft, wird der schönste Buchstabe gekürt:
+  goldener Rahmen, Pokal und die Ansage „Am schönsten ist der Buchstabe
+  oben links“. Bewertet wird, wie vollständig und genau er nachgespurt ist
+  und wie wenig die Linie um die Mittellinie wackelt; ein gleichmäßiger
+  kleiner Versatz zählt dabei nicht.
 - 16 Stiftfarben zur Auswahl; die gewählte Farbe bleibt gespeichert.
 - Auf einem Blatt mit Lineatur liegt der Buchstabe als helle Spur
   (Grundschrift Regular), darüber die Punkte mit dickem Anfangspunkt
@@ -100,7 +105,15 @@ Rückgängig und ein Zusatzglas als Hilfe.
 - Geprüft wird an der Mittellinie der Spur: Seitlich darf die Linie etwas
   danebenliegen, aber kein Stück darf fehlen (z. B. der Querstrich beim A,
   i-Punkt, Umlautpunkte). Ist zu viel neben der Spur gekritzelt, heißt es
-  „noch einmal“. Reihenfolge und Richtung der Striche werden nicht geprüft.
+  „noch einmal“.
+- Zusätzlich muss jedes Strichende erreicht werden. So zählen auch kurze
+  Striche wie der Querstrich beim f oder F und der Schwanz beim Q, die
+  sonst schon durch die Toleranz des Nachbarstrichs „abgedeckt“ wären.
+- Der erste Strich in jedem Feld muss beim dicken Anfangspunkt beginnen.
+  Sonst wird nichts gezeichnet, der Punkt leuchtet kurz orange auf und es
+  heißt „Fang beim dicken Punkt an!“. Den Anfangspunkt erkennt das Spiel
+  selbst: Er ist im Schnitt „Punkt“ immer der größte Fleck. Danach werden
+  Reihenfolge und Richtung der Striche nicht geprüft.
 - Sterne nach der durchschnittlichen Genauigkeit aller acht Buchstaben
   (Anteil der Linie auf der Spur).
 
