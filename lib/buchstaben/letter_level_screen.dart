@@ -20,6 +20,8 @@ class LetterLevelScreen extends StatelessWidget {
     required this.openLevel,
     required this.sound,
     this.background = letterBackground,
+    this.extra,
+    this.extraSpan = 3,
   });
 
   /// Auswahl für die Buchstabensuche.
@@ -47,6 +49,11 @@ class LetterLevelScreen extends StatelessWidget {
   final Widget Function(LetterLevel level) openLevel;
   final SoundService sound;
   final Gradient background;
+
+  /// Zusätzliche Karte nach den Buchstaben (z. B. „Mein Name“), so breit
+  /// wie [extraSpan] Buchstabenkarten. Erhält Breite und Höhe.
+  final Widget Function(BuildContext context, Size size)? extra;
+  final int extraSpan;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +84,7 @@ class LetterLevelScreen extends StatelessWidget {
     final headerHeight = titleSize * 1.25 + subtitleSize * 1.4 + unit * 3;
     final gridW = w - 2 * pad;
     final gridH = h - 2 * pad - headerHeight;
-    final count = letterLevels.length;
+    final count = letterLevels.length + (extra == null ? 0 : extraSpan);
 
     // Spaltenzahl wählen, bei der die (quadratischen) Karten am größten werden.
     var bestCols = 6;
@@ -130,6 +137,12 @@ class LetterLevelScreen extends StatelessWidget {
                                 builder: (_) => openLevel(level),
                               ),
                             ),
+                          ),
+                        if (extra != null)
+                          extra!(
+                            context,
+                            Size(
+                                extraSpan * size + (extraSpan - 1) * gap, size),
                           ),
                       ],
                     ),

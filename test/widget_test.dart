@@ -329,4 +329,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nachspuren'), findsOneWidget);
   });
+
+  testWidgets('Nachspuren: Namen eingeben und nachzeichnen', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final trace = TraceProgress.inMemory();
+    await tester.pumpWidget(LernspieleApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
+      traceProgress: trace,
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Nachspuren'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Namen eingeben'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wie heißt du?'), findsOneWidget);
+    // Ziffern und Leerzeichen werden herausgefiltert.
+    await tester.enterText(find.byType(TextField), 'Le 1na');
+    await tester.pump();
+    await tester.tap(find.text('Los geht’s'));
+    await tester.pumpAndSettle();
+    expect(trace.name, 'Lena');
+    expect(find.text('Mein Name'), findsOneWidget);
+    expect(find.text('Löschen'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zur Übersicht'));
+    await tester.pumpAndSettle();
+    // Die Karte zeigt jetzt den gespeicherten Namen.
+    expect(find.text('Lena'), findsOneWidget);
+    await tester.tap(find.text('Lena'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wie heißt du?'), findsNothing);
+    expect(find.text('Mein Name'), findsOneWidget);
+  });
 }

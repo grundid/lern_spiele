@@ -15,8 +15,8 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Farbenlabor** | Farben umgießen, bis jedes Glas nur eine Farbe enthält | 20 Level |
 | **Schiebepuzzle** | Zahlen ordnen (3×3 bis zum Hunderterbrett) oder Bilder aus Deutschland zusammensetzen | 8 Zahlen-Größen, 15 Bilder |
 | **Mengenmagnet** | Zwei Kugelmengen zur Zielsumme zusammenführen | 10 Level, Summen 3 bis 17 |
-| **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü |
-| **Nachspuren** | Gepunktete Buchstaben mit Finger oder Stift nachzeichnen | 29 Level: A–Z, Ä, Ö, Ü |
+| **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü, dazu „Mein Name“ |
+| **Nachspuren** | Gepunktete Buchstaben mit Finger oder Stift nachzeichnen | 29 Level: A–Z, Ä, Ö, Ü, dazu „Mein Name“ |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -99,6 +99,12 @@ Rückgängig und ein Zusatzglas als Hilfe.
   und wie wenig die Linie um die Mittellinie wackelt; ein gleichmäßiger
   kleiner Versatz zählt dabei nicht.
 - 16 Stiftfarben zur Auswahl; die gewählte Farbe bleibt gespeichert.
+- **Mein Name:** Die breite Karte am Ende der Übersicht fragt einmal nach dem
+  Namen (nur Buchstaben inkl. Umlaute und ß, höchstens 12 Zeichen) und
+  speichert ihn für spätere Spiele; über den Stift lässt er sich ändern.
+  Der Name steht zweimal untereinander auf dem Blatt, jeder Buchstabe wird
+  für sich geprüft. Am Ende wird die schönere Zeile gekürt. Dieses Level
+  vergibt keine Sterne.
 - Auf einem Blatt mit Lineatur liegt der Buchstabe als helle Spur
   (Grundschrift Regular), darüber die Punkte mit dickem Anfangspunkt
   (Grundschrift Punkt).

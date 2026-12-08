@@ -17,6 +17,7 @@ class TraceProgress extends ChangeNotifier {
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
   int _penColor = 0;
+  String? _name;
 
   static Future<TraceProgress> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -36,6 +37,15 @@ class TraceProgress extends ChangeNotifier {
     _save();
   }
 
+  /// Name für das Spezial-Level „Mein Name“ (oder `null`).
+  String? get name => _name;
+  set name(String? value) {
+    final v = (value?.trim().isEmpty ?? true) ? null : value!.trim();
+    if (v == _name) return;
+    _name = v;
+    _save();
+  }
+
   void completeLevel(int level, int stars) {
     _stars[level] = max(stars, _stars[level] ?? 0);
     _save();
@@ -49,6 +59,7 @@ class TraceProgress extends ChangeNotifier {
       (json['stars'] as Map<String, dynamic>? ?? const {})
           .forEach((k, v) => _stars[int.parse(k)] = v as int);
       _penColor = json['pen'] as int? ?? 0;
+      _name = json['name'] as String?;
     } catch (_) {
       // Beschädigte Daten ignorieren.
     }
@@ -60,6 +71,7 @@ class TraceProgress extends ChangeNotifier {
       jsonEncode({
         'stars': _stars.map((k, v) => MapEntry('$k', v)),
         'pen': _penColor,
+        if (_name != null) 'name': _name,
       }),
     );
     notifyListeners();

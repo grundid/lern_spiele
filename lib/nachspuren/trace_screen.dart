@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../audio/sound_service.dart';
 import '../buchstaben/letter_levels.dart';
@@ -142,10 +143,31 @@ class TraceLayout {
 
 /// Ein Feld des Schreibblatts mit einem Buchstaben zum Nachspuren.
 class _Slot {
-  _Slot(this.origin);
+  _Slot({
+    required this.letter,
+    required this.origin,
+    required this.cell,
+    required this.clip,
+    required this.group,
+    required this.row,
+  });
 
-  /// Linke obere Ecke auf dem Blatt.
+  final String letter;
+
+  /// Linke obere Ecke des Buchstabenquadrats auf dem Blatt.
   final Offset origin;
+
+  /// Bereich des Feldes auf dem Blatt (zum Antippen und Einfärben).
+  final Rect cell;
+
+  /// Hierauf werden Spur und Striche beschnitten.
+  final Rect clip;
+
+  /// Gruppe für die Kür: ein Feld (Buchstaben) bzw. eine Zeile (Name).
+  final int group;
+
+  /// Zeile auf dem Blatt (0 oben, 1 unten).
+  final int row;
 
   /// Striche in Feldkoordinaten.
   final List<List<Offset>> strokes = [];
@@ -160,11 +182,8 @@ class _Slot {
   bool done = false;
   double accuracy = 0;
 
-  /// Gesamtnote ([TraceChecker.quality]) zum Küren des schönsten Buchstabens.
+  /// Gesamtnote ([TraceChecker.quality]) zum Küren des schönsten Versuchs.
   double quality = 0;
-
-  /// Der schönste der vier Buchstaben dieses Schritts.
-  bool best = false;
 
   void clear() {
     strokes.clear();
@@ -184,17 +203,69 @@ class _Slot {
   }
 }
 
-/// Spielbildschirm: erst den großen, dann den kleinen Buchstaben je viermal
-/// nachspuren.
+/// Erlaubte Zeichen im Namen (alle gibt es in beiden Schnitten der
+/// Grundschrift).
+final traceNameAllowed = RegExp('[A-Za-zÄÖÜäöüß]');
+
+/// Längster erlaubter Name.
+const traceNameMaxLength = 12;
+
+/// Fragt den Namen für „Mein Name“ ab. Liefert `null` bei Abbruch.
+Future<String?> askTraceName(BuildContext context, {String? initial}) {
+  final controller = TextEditingController(text: initial ?? '');
+  return showDialog<String>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        final name = controller.text.trim();
+        void submit() {
+          if (name.isNotEmpty) Navigator.of(context).pop(name);
+        }
+
+        return AlertDialog(
+          title: const Text('Wie heißt du?'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            maxLength: traceNameMaxLength,
+            style: grundschriftStyle(fontSize: 40),
+            decoration: const InputDecoration(hintText: 'Dein Name'),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(traceNameAllowed),
+            ],
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => submit(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: name.isEmpty ? null : submit,
+              child: const Text('Los geht’s'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Spielbildschirm. Mit [level]: erst den großen, dann den kleinen Buchstaben
+/// je viermal nachspuren. Mit [name]: den eigenen Namen zweimal nachspuren.
 class TraceScreen extends StatefulWidget {
   const TraceScreen({
     super.key,
-    required this.level,
+    this.level,
+    this.name,
     required this.progress,
     required this.sound,
-  });
+  }) : assert((level == null) != (name == null));
 
-  final LetterLevel level;
+  final LetterLevel? level;
+  final String? name;
   final TraceProgress progress;
   final SoundService sound;
 
@@ -203,40 +274,59 @@ class TraceScreen extends StatefulWidget {
 }
 
 class _TraceScreenState extends State<TraceScreen> {
-  /// 0 = großer Buchstabe, 1 = kleiner Buchstabe.
+  /// Buchstaben: 0 = groß, 1 = klein. Name: nur Schritt 0.
   int _step = 0;
   int _stepsDone = 0;
   final List<double> _accuracies = [];
-  bool get _finished => _stepsDone == 2;
+
+  /// Name beim Spezial-Level (änderbar), sonst `null`.
+  String? _name;
+  bool get _nameMode => _name != null;
+  int get _stepCount => _nameMode ? 1 : 2;
+  bool get _finished => _stepsDone == _stepCount;
+
+  /// Anzahl der Gruppen für die Kür: 4 Felder bzw. 2 Zeilen.
+  int get _groupCount => _nameMode ? 2 : traceRepeats;
 
   List<_Slot> _slots = [];
+  List<double> _rowTops = [];
   _Slot? _active;
   int? _pointer;
 
   /// Sobald ein Stift benutzt wurde, zählen Finger nicht mehr (Handballen).
   bool _stylusSeen = false;
 
+  double? _sheetSize;
   TraceLayout? _layout;
   int _targetGeneration = 0;
 
   /// Schritt gerade geschafft (alles grün, keine Eingabe) bzw. Hinweistext.
   bool _stepDone = false;
 
-  /// Lob nach einem Schritt (welcher Buchstabe am schönsten ist).
+  /// Die gekürte schönste Gruppe des Schritts.
+  int? _bestGroup;
+
+  /// Lob nach einem Schritt (was am schönsten ist).
   String? _praise;
   String? _message;
   final List<Timer> _timers = [];
 
-  LetterLevel get level => widget.level;
+  LetterLevel get level => widget.level!;
   Color get _penColor => tracePenColors[
       widget.progress.penColor.clamp(0, tracePenColors.length - 1)];
 
   String get _letter => _step == 0 ? level.upper : level.lower;
-  int get _slotsDone => _slots.where((s) => s.done).length;
+
+  bool _groupDone(int g) =>
+      _slots.where((s) => s.group == g).every((s) => s.done);
+  int get _groupsDone => [for (var g = 0; g < _groupCount; g++) _groupDone(g)]
+      .where((d) => d)
+      .length;
 
   @override
   void initState() {
     super.initState();
+    _name = widget.name;
     widget.sound.music(on: false);
     _announce();
   }
@@ -251,10 +341,13 @@ class _TraceScreenState extends State<TraceScreen> {
   }
 
   void _announce() => widget.sound.say(
-        _step == 0
-            ? 'Spure das große ${level.name} viermal nach. '
-                'Fang immer beim dicken Punkt an!'
-            : 'Jetzt das kleine ${level.name}, auch viermal.',
+        _nameMode
+            ? 'Schreibe deinen Namen zweimal: $_name. '
+                'Fang bei jedem Buchstaben beim dicken Punkt an!'
+            : _step == 0
+                ? 'Spure das große ${level.name} viermal nach. '
+                    'Fang immer beim dicken Punkt an!'
+                : 'Jetzt das kleine ${level.name}, auch viermal.',
         interrupt: true,
       );
 
@@ -265,35 +358,115 @@ class _TraceScreenState extends State<TraceScreen> {
         },
       ));
 
-  /// Felder für Größe und Buchstaben vorbereiten.
-  void _ensureSlots(TraceLayout layout) {
-    if (_layout?.size == layout.size) return;
-    _layout = layout;
+  /// Felder für die Blattgröße vorbereiten.
+  void _ensureSheet(double size) {
+    if (_sheetSize == size) return;
+    _sheetSize = size;
     _resetSlots();
   }
 
-  void _resetSlots() {
-    final layout = _layout;
-    if (layout == null) return;
-    final s = layout.size;
-    _slots = [
-      for (var i = 0; i < traceRepeats; i++)
-        _Slot(Offset((i % 2) * s, (i ~/ 2) * s)),
+  /// Vier gleiche Buchstaben in 2 × 2 Feldern.
+  (TraceLayout, List<_Slot>, List<double>) _letterSlots(double size) {
+    final l = size / 2;
+    return (
+      TraceLayout(l),
+      [
+        for (var i = 0; i < traceRepeats; i++)
+          () {
+            final cell = Offset((i % 2) * l, (i ~/ 2) * l) & Size.square(l);
+            return _Slot(
+              letter: _letter,
+              origin: cell.topLeft,
+              cell: cell,
+              clip: cell,
+              group: i,
+              row: i ~/ 2,
+            );
+          }(),
+      ],
+      [0, l],
+    );
+  }
+
+  /// Der Name zweimal, je eine Zeile; die Schrift wird so groß, dass der
+  /// Name in die Breite passt.
+  (TraceLayout, List<_Slot>, List<double>) _nameSlots(
+      double size, String name) {
+    final half = size / 2;
+    TextPainter measure(double fontSize) => TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            text: name,
+            style: TextStyle(fontFamily: grundschrift, fontSize: fontSize),
+          ),
+        )..layout();
+    var l = half;
+    final maxWidth = size * 0.92;
+    final width = measure(TraceLayout(l).fontSize).width;
+    if (width > maxWidth) l *= maxWidth / width;
+    final layout = TraceLayout(l);
+    final tp = measure(layout.fontSize);
+    final left = (size - tp.width) / 2;
+    final boxes = [
+      for (var i = 0; i < name.length; i++)
+        tp
+            .getBoxesForSelection(
+                TextSelection(baseOffset: i, extentOffset: i + 1))
+            .fold<Rect?>(
+                null,
+                (r, b) =>
+                    r == null ? b.toRect() : r.expandToInclude(b.toRect())),
     ];
+    final slots = <_Slot>[];
+    final tops = <double>[];
+    for (var row = 0; row < 2; row++) {
+      final band = Rect.fromLTWH(0, row * half, size, half);
+      final top = row * half + (half - l) / 2;
+      tops.add(top);
+      for (var i = 0; i < name.length; i++) {
+        final box = boxes[i] ?? Rect.zero;
+        final cx = left + box.center.dx;
+        slots.add(_Slot(
+          letter: name[i],
+          origin: Offset(cx - l / 2, top),
+          cell: Rect.fromLTRB(
+            i == 0 ? 0 : left + box.left,
+            band.top,
+            i == name.length - 1 ? size : left + box.right,
+            band.bottom,
+          ),
+          clip: band,
+          group: row,
+          row: row,
+        ));
+      }
+    }
+    return (layout, slots, tops);
+  }
+
+  void _resetSlots() {
+    final size = _sheetSize;
+    if (size == null) return;
+    final (layout, slots, tops) =
+        _nameMode ? _nameSlots(size, _name!) : _letterSlots(size);
+    _layout = layout;
+    _slots = slots;
+    _rowTops = tops;
+    _bestGroup = null;
+    _praise = null;
     _active = null;
     _pointer = null;
     final gen = ++_targetGeneration;
-    final slots = _slots;
+    final letters = {for (final s in slots) s.letter}.toList();
     Future.wait([
-      layout.buildTarget(_letter),
-      layout.buildStartDot(_letter),
-    ]).then((r) {
+      for (final l in letters)
+        Future.wait<Object?>([layout.buildTarget(l), layout.buildStartDot(l)]),
+    ]).then((results) {
       if (!mounted || gen != _targetGeneration) return;
-      final target = r[0] as List<bool>;
-      final start = r[1] as StartDot?;
       for (final slot in slots) {
-        slot.start = start;
-        slot.checker = layout.checkerFor(target);
+        final r = results[letters.indexOf(slot.letter)];
+        slot.start = r[1] as StartDot?;
+        slot.checker = layout.checkerFor(r[0]! as List<bool>);
         // Bereits Gezeichnetes nachtragen.
         slot.replay(layout.cell);
       }
@@ -321,14 +494,23 @@ class _TraceScreenState extends State<TraceScreen> {
     return !_stylusSeen || e.kind != PointerDeviceKind.touch;
   }
 
+  /// Das Feld unter einem Punkt des Blatts.
+  _Slot? _slotAt(Offset p) {
+    final size = _sheetSize;
+    if (size == null || _slots.isEmpty) return null;
+    final row = p.dy < size / 2 ? 0 : 1;
+    final inRow = _slots.where((s) => s.row == row).toList();
+    return inRow.firstWhere(
+      (s) => p.dx >= s.cell.left && p.dx < s.cell.right,
+      orElse: () => p.dx < inRow.first.cell.left ? inRow.first : inRow.last,
+    );
+  }
+
   void _down(PointerDownEvent e) {
     final layout = _layout;
     if (_pointer != null || layout == null || !_accepts(e)) return;
-    final s = layout.size;
-    final col = (e.localPosition.dx / s).floor().clamp(0, 1);
-    final row = (e.localPosition.dy / s).floor().clamp(0, 1);
-    final slot = _slots[row * 2 + col];
-    if (slot.done) return;
+    final slot = _slotAt(e.localPosition);
+    if (slot == null || slot.done) return;
     final p = e.localPosition - slot.origin;
     // Der erste Strich muss beim dicken Anfangspunkt beginnen.
     final start = slot.start;
@@ -400,22 +582,37 @@ class _TraceScreenState extends State<TraceScreen> {
       slot.accuracy = c.accuracy;
       slot.quality = c.quality;
     });
-    if (_slotsDone < _slots.length) return;
+    if (_slots.any((s) => !s.done)) return;
 
     _accuracies.addAll(_slots.map((s) => s.accuracy));
-    // Den schönsten der vier Buchstaben küren.
-    var best = 0;
-    for (var i = 1; i < _slots.length; i++) {
-      if (_slots[i].quality > _slots[best].quality) best = i;
+    // Das Schönste küren: Feld bzw. Zeile mit der besten Durchschnittsnote.
+    double quality(int g) {
+      final q = [
+        for (final s in _slots)
+          if (s.group == g) s.quality,
+      ];
+      return q.reduce((a, b) => a + b) / q.length;
     }
-    final where = traceSlotNames[best];
-    widget.sound.say(
-      'Super! Am schönsten ist der Buchstabe $where.',
-      interrupt: true,
-    );
+
+    var best = 0;
+    for (var g = 1; g < _groupCount; g++) {
+      if (quality(g) > quality(best)) best = g;
+    }
+    final String said;
+    final String shown;
+    if (_nameMode) {
+      final row = best == 0 ? 'obere' : 'untere';
+      said = 'Super! Am schönsten ist die $row Zeile.';
+      shown = 'Am schönsten: die $row Zeile!';
+    } else {
+      final where = traceSlotNames[best];
+      said = 'Super! Am schönsten ist der Buchstabe $where.';
+      shown = 'Am schönsten: $where!';
+    }
+    widget.sound.say(said, interrupt: true);
     setState(() {
-      _slots[best].best = true;
-      _praise = 'Am schönsten: $where!';
+      _bestGroup = best;
+      _praise = shown;
       _stepsDone++;
       _stepDone = true;
     });
@@ -437,7 +634,8 @@ class _TraceScreenState extends State<TraceScreen> {
       traceStars(_accuracies.reduce((a, b) => a + b) / _accuracies.length);
 
   void _onFinished() {
-    widget.progress.completeLevel(level.number, _stars);
+    // Der Name zählt nicht zu den Sternen der Buchstaben-Level.
+    if (!_nameMode) widget.progress.completeLevel(level.number, _stars);
     setState(() {});
     widget.sound.play(Sfx.levelDone);
     for (var i = 0; i < _stars; i++) {
@@ -455,6 +653,14 @@ class _TraceScreenState extends State<TraceScreen> {
       _resetSlots();
     });
     _announce();
+  }
+
+  Future<void> _changeName() async {
+    final name = await askTraceName(context, initial: _name);
+    if (name == null || !mounted) return;
+    widget.progress.name = name;
+    _name = name;
+    _restart();
   }
 
   void _nextLevel() {
@@ -497,8 +703,7 @@ class _TraceScreenState extends State<TraceScreen> {
     final landscape = w > h * 1.1;
     final size =
         landscape ? min(h - 2 * pad, w * 0.62) : min(w - 2 * pad, h * 0.62);
-    final layout = TraceLayout(size / 2);
-    _ensureSlots(layout);
+    _ensureSheet(size);
     final sheet = Listener(
       onPointerDown: _down,
       onPointerMove: _move,
@@ -509,9 +714,12 @@ class _TraceScreenState extends State<TraceScreen> {
         child: CustomPaint(
           size: Size.square(size),
           painter: _SheetPainter(
-            layout: layout,
-            letter: _letter,
+            layout: _layout!,
             slots: _slots,
+            rowTops: _rowTops,
+            divider: !_nameMode,
+            showChecks: !_nameMode,
+            bestGroup: _bestGroup,
             // Neu zeichnen, wenn sich Striche ändern.
             version: Object.hashAll([
               for (final s in _slots) ...[
@@ -519,8 +727,8 @@ class _TraceScreenState extends State<TraceScreen> {
                 s.strokes.isEmpty ? 0 : s.strokes.last.length,
                 s.done,
                 s.hint,
-                s.best,
               ],
+              _bestGroup,
             ]),
           ),
         ),
@@ -543,13 +751,7 @@ class _TraceScreenState extends State<TraceScreen> {
   }
 
   Widget _buildPanel(double unit) {
-    Widget stepCard(int step, String letter) {
-      final active = step == _step && !_finished;
-      final done = _stepsDone > step;
-      return Container(
-        width: unit * 20,
-        height: unit * 20,
-        decoration: BoxDecoration(
+    BoxDecoration cardDecoration(bool active, bool done) => BoxDecoration(
           color: _paper,
           borderRadius: BorderRadius.circular(unit * 4),
           border: Border.all(
@@ -558,7 +760,15 @@ class _TraceScreenState extends State<TraceScreen> {
                 : (active ? const Color(0xFFFFCA28) : Colors.transparent),
             width: unit * 1,
           ),
-        ),
+        );
+
+    Widget stepCard(int step, String letter) {
+      final active = step == _step && !_finished;
+      final done = _stepsDone > step;
+      return Container(
+        width: unit * 20,
+        height: unit * 20,
+        decoration: cardDecoration(active, done),
         child: Stack(
           children: [
             Center(
@@ -580,6 +790,24 @@ class _TraceScreenState extends State<TraceScreen> {
         ),
       );
     }
+
+    Widget nameCard() => Container(
+          height: unit * 20,
+          padding: EdgeInsets.symmetric(horizontal: unit * 3),
+          decoration: cardDecoration(!_finished, _finished),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _name!,
+                style: grundschriftStyle(
+                  fontSize: unit * 12,
+                  color: const Color(0xFF263238),
+                ),
+              ),
+            ),
+          ),
+        );
 
     Widget button(IconData icon, String label, VoidCallback onTap) =>
         FilledButton.icon(
@@ -620,7 +848,7 @@ class _TraceScreenState extends State<TraceScreen> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Buchstabe ${level.upper}',
+                  _nameMode ? 'Mein Name' : 'Buchstabe ${level.upper}',
                   style: TextStyle(
                     fontSize: unit * 6,
                     fontWeight: FontWeight.w900,
@@ -629,34 +857,45 @@ class _TraceScreenState extends State<TraceScreen> {
                 ),
               ),
             ),
+            if (_nameMode)
+              IconButton(
+                tooltip: 'Namen ändern',
+                iconSize: unit * 5,
+                color: Colors.white70,
+                onPressed: _changeName,
+                icon: const Icon(Icons.edit_rounded),
+              ),
           ],
         ),
         SizedBox(height: unit * 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            stepCard(0, level.upper),
-            SizedBox(width: unit * 3),
-            stepCard(1, level.lower),
-          ],
-        ),
+        if (_nameMode)
+          nameCard()
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              stepCard(0, level.upper),
+              SizedBox(width: unit * 3),
+              stepCard(1, level.lower),
+            ],
+          ),
         SizedBox(height: unit * 4),
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Fortschritt im aktuellen Schritt: ein Kreis je Feld.
+              // Fortschritt im aktuellen Schritt: ein Kreis je Feld bzw. Zeile.
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < traceRepeats; i++)
+                  for (var i = 0; i < _groupCount; i++)
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: unit * 0.8),
                       child: Icon(
-                        i < _slotsDone
+                        i < _groupsDone
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
-                        color: i < _slotsDone ? _inkDone : Colors.white54,
+                        color: i < _groupsDone ? _inkDone : Colors.white54,
                         size: unit * 6,
                       ),
                     ),
@@ -753,7 +992,8 @@ class _TraceScreenState extends State<TraceScreen> {
 
   Widget _buildFinished(BoxConstraints c) {
     final unit = min(c.maxWidth, c.maxHeight) / 100;
-    final hasNext = letterLevels.any((l) => l.number == level.number + 1);
+    final hasNext =
+        !_nameMode && letterLevels.any((l) => l.number == level.number + 1);
     Widget button(String label, VoidCallback onTap) => Padding(
           padding: EdgeInsets.symmetric(vertical: unit),
           child: SizedBox(
@@ -777,7 +1017,9 @@ class _TraceScreenState extends State<TraceScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${level.upper} und ${level.lower} geschafft!',
+                _nameMode
+                    ? 'Super, $_name!'
+                    : '${level.upper} und ${level.lower} geschafft!',
                 style: TextStyle(
                   fontSize: unit * 7,
                   fontWeight: FontWeight.w900,
@@ -799,6 +1041,7 @@ class _TraceScreenState extends State<TraceScreen> {
               SizedBox(height: unit * 3),
               if (hasNext) button('Nächster Buchstabe', _nextLevel),
               button('Nochmal', _restart),
+              if (_nameMode) button('Namen ändern', _changeName),
               button('Zur Übersicht', () => Navigator.of(context).pop()),
             ],
           ),
@@ -808,24 +1051,37 @@ class _TraceScreenState extends State<TraceScreen> {
   }
 }
 
-/// Schreibblatt mit 2 × 2 Feldern: Lineatur, Spur, Punkte und Striche.
+/// Schreibblatt: Lineatur, Spur, Punkte und Striche der Felder.
 class _SheetPainter extends CustomPainter {
   _SheetPainter({
     required this.layout,
-    required this.letter,
     required this.slots,
+    required this.rowTops,
+    required this.divider,
+    required this.showChecks,
+    required this.bestGroup,
     required this.version,
   });
 
-  /// Lage innerhalb eines Feldes.
+  /// Lage innerhalb eines Buchstabenquadrats.
   final TraceLayout layout;
-  final String letter;
   final List<_Slot> slots;
+
+  /// Oberkante der Buchstabenquadrate je Zeile (für die Lineatur).
+  final List<double> rowTops;
+
+  /// Trennlinie zwischen linken und rechten Feldern (2 × 2).
+  final bool divider;
+
+  /// Häkchen in geschafften Feldern.
+  final bool showChecks;
+  final int? bestGroup;
   final int version;
 
   static final Map<String, TextPainter> _cache = {};
 
-  TextPainter _glyph(String family, Color color) => _cache.putIfAbsent(
+  TextPainter _glyph(String letter, String family, Color color) =>
+      _cache.putIfAbsent(
         '$family|$letter|${layout.fontSize.toStringAsFixed(1)}',
         () => layout.glyph(letter, family, color),
       );
@@ -842,54 +1098,39 @@ class _SheetPainter extends CustomPainter {
     final base = Paint()
       ..color = const Color(0x992196F3)
       ..strokeWidth = size.width * 0.005;
-    for (final top in [0.0, s]) {
+    for (final top in rowTops) {
       for (final y in [layout.capLine, layout.xLine, layout.descLine]) {
         canvas.drawLine(Offset(0, top + y), Offset(size.width, top + y), line);
       }
       canvas.drawLine(Offset(0, top + layout.baseline),
           Offset(size.width, top + layout.baseline), base);
     }
-    // Trennlinie zwischen linken und rechten Feldern.
-    canvas.drawLine(
-      Offset(s, s * 0.05),
-      Offset(s, size.height - s * 0.05),
-      Paint()
-        ..color = const Color(0x33795548)
-        ..strokeWidth = size.width * 0.004,
-    );
+    if (divider) {
+      canvas.drawLine(
+        Offset(size.width / 2, size.height * 0.025),
+        Offset(size.width / 2, size.height * 0.975),
+        Paint()
+          ..color = const Color(0x33795548)
+          ..strokeWidth = size.width * 0.004,
+      );
+    }
 
-    final track = _glyph(grundschrift, _track);
-    final dots = _glyph(grundschriftPunkt, _dots);
     for (final slot in slots) {
       canvas.save();
-      canvas.translate(slot.origin.dx, slot.origin.dy);
-      canvas.clipRect(Offset.zero & Size.square(s));
-      if (slot.best) {
-        // Der schönste Buchstabe: golden umrandet, mit Pokal.
-        canvas.drawRect(
-          Offset.zero & Size.square(s),
-          Paint()..color = const Color(0x33FFC107),
-        );
-        canvas.drawRect(
-          (Offset.zero & Size.square(s)).deflate(s * 0.02),
-          Paint()
-            ..color = _gold
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = s * 0.025,
-        );
-        _paintIcon(canvas, Icons.emoji_events, _gold, s * 0.18,
-            Offset(s * 0.78, s * 0.03));
+      canvas.clipRect(slot.clip);
+      if (slot.group == bestGroup) {
+        canvas.drawRect(slot.cell, Paint()..color = const Color(0x33FFC107));
       } else if (slot.done) {
-        canvas.drawRect(
-          Offset.zero & Size.square(s),
-          Paint()..color = const Color(0x1443A047),
-        );
-        // Häkchen oben rechts im geschafften Feld.
-        _paintIcon(canvas, Icons.check_circle, _inkDone, s * 0.13,
-            Offset(s * 0.83, s * 0.04));
+        canvas.drawRect(slot.cell, Paint()..color = const Color(0x1443A047));
+        if (showChecks) {
+          // Häkchen oben rechts im geschafften Feld.
+          _paintIcon(canvas, Icons.check_circle, _inkDone, s * 0.13,
+              slot.cell.topRight + Offset(-s * 0.17, s * 0.04));
+        }
       }
-      layout.paintGlyph(canvas, track);
-      layout.paintGlyph(canvas, dots);
+      canvas.translate(slot.origin.dx, slot.origin.dy);
+      layout.paintGlyph(canvas, _glyph(slot.letter, grundschrift, _track));
+      layout.paintGlyph(canvas, _glyph(slot.letter, grundschriftPunkt, _dots));
       final start = slot.start;
       if (slot.hint && start != null) {
         // Anfangspunkt hervorheben.
@@ -927,6 +1168,26 @@ class _SheetPainter extends CustomPainter {
       }
       canvas.restore();
     }
+
+    // Das Schönste: golden umrandet, mit Pokal.
+    final best = [
+      for (final slot in slots)
+        if (slot.group == bestGroup) slot.cell,
+    ];
+    if (best.isNotEmpty) {
+      final area = best.reduce((a, b) => a.expandToInclude(b));
+      final m = min(area.height, s) * 0.02;
+      canvas.drawRect(
+        area.deflate(m),
+        Paint()
+          ..color = _gold
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = m * 1.25,
+      );
+      final trophy = min(area.height, s) * 0.18;
+      _paintIcon(canvas, Icons.emoji_events, _gold, trophy,
+          area.topRight + Offset(-trophy * 1.2, m * 1.5));
+    }
   }
 
   static void _paintIcon(
@@ -950,9 +1211,126 @@ class _SheetPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SheetPainter old) =>
       old.version != version ||
-      old.letter != letter ||
       old.slots != slots ||
+      old.bestGroup != bestGroup ||
       old.layout.size != layout.size;
+}
+
+/// Karte „Mein Name“ in der Übersicht: beim ersten Mal den Namen abfragen,
+/// danach direkt nachspuren. Der Stift ändert den Namen.
+class TraceNameCard extends StatelessWidget {
+  const TraceNameCard({
+    super.key,
+    required this.size,
+    required this.progress,
+    required this.sound,
+  });
+
+  final Size size;
+  final TraceProgress progress;
+  final SoundService sound;
+
+  Future<String?> _ensureName(BuildContext context,
+      {bool change = false}) async {
+    final current = progress.name;
+    if (current != null && !change) return current;
+    final name = await askTraceName(context, initial: current);
+    if (name != null) progress.name = name;
+    return name;
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final name = await _ensureName(context);
+    if (name == null || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TraceScreen(name: name, progress: progress, sound: sound),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = size.height / 100;
+    final radius = BorderRadius.circular(u * 14);
+    final name = progress.name;
+    return Material(
+      color: const Color(0xFFFFF8E7),
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => _open(context),
+        child: SizedBox.fromSize(
+          size: size,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(u * 10, u * 8, u * 10, u * 8),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Mein Name',
+                        style: TextStyle(
+                          fontSize: u * 13,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF6D4C41),
+                        ),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: name == null
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.edit_rounded,
+                                        size: u * 22, color: _ink),
+                                    SizedBox(width: u * 4),
+                                    Text(
+                                      'Namen eingeben',
+                                      style: TextStyle(
+                                        fontSize: u * 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: _ink,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    name,
+                                    style: grundschriftStyle(
+                                      fontSize: u * 46,
+                                      color: const Color(0xFFE65100),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (name != null)
+                Positioned(
+                  top: u * 4,
+                  right: u * 4,
+                  child: IconButton(
+                    tooltip: 'Namen ändern',
+                    iconSize: u * 16,
+                    color: const Color(0xFF6D4C41),
+                    onPressed: () => _ensureName(context, change: true),
+                    icon: const Icon(Icons.edit_rounded),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Kleines Bild für die Hauptmenü-Karte: gepunktetes A, halb nachgespurt.

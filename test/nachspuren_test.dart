@@ -133,6 +133,16 @@ void main() {
     expect(b.starsFor(1), 2);
   });
 
+  test('Name wird gespeichert', () async {
+    SharedPreferences.setMockInitialValues({});
+    final a = await TraceProgress.load();
+    expect(a.name, isNull);
+    a.name = '  Lena ';
+    expect((await TraceProgress.load()).name, 'Lena');
+    a.name = '   ';
+    expect((await TraceProgress.load()).name, isNull);
+  });
+
   test('Anfangspunkt: der größte Fleck', () {
     const n = 30;
     final mask = List<bool>.filled(n * n, false);

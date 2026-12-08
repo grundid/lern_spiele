@@ -163,6 +163,11 @@ class MainMenuScreen extends StatelessWidget {
             progress: traceProgress,
             sound: sound,
           ),
+          extra: (context, size) => TraceNameCard(
+            size: size,
+            progress: traceProgress,
+            sound: sound,
+          ),
         ),
       ),
     ];
