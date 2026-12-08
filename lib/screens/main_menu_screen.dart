@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../buchstaben/letter_level_screen.dart';
+import '../buchstaben/letter_levels.dart';
+import '../buchstaben/letter_progress.dart';
 import '../logic/levels.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/blob_painter.dart';
@@ -61,6 +64,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.labProgress,
     required this.slideProgress,
     required this.magnetProgress,
+    required this.letterProgress,
     required this.sound,
   });
 
@@ -70,6 +74,7 @@ class MainMenuScreen extends StatelessWidget {
   final LabProgress labProgress;
   final SlideProgress slideProgress;
   final MagnetProgress magnetProgress;
+  final LetterProgress letterProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -127,6 +132,14 @@ class MainMenuScreen extends StatelessWidget {
         progress: '${magnetProgress.totalStars} / ${magnetLevels.length * 3}',
         open: () => MagnetLevelScreen(progress: magnetProgress, sound: sound),
       ),
+      _GameEntry(
+        title: 'Buchstabensuche',
+        description: 'Finde den Buchstaben – groß und klein!',
+        art: const LetterArt(),
+        colors: const [Color(0xFFFF8A65), Color(0xFF5D2A42)],
+        progress: '${letterProgress.totalStars} / ${letterLevels.length * 3}',
+        open: () => LetterLevelScreen(progress: letterProgress, sound: sound),
+      ),
     ];
   }
 
@@ -150,6 +163,7 @@ class MainMenuScreen extends StatelessWidget {
               labProgress,
               slideProgress,
               magnetProgress,
+              letterProgress,
             ]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>

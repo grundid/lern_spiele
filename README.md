@@ -15,6 +15,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Farbenlabor** | Farben umgießen, bis jedes Glas nur eine Farbe enthält | 20 Level |
 | **Schiebepuzzle** | Zahlen ordnen (3×3 bis zum Hunderterbrett) oder Bilder aus Deutschland zusammensetzen | 8 Zahlen-Größen, 15 Bilder |
 | **Mengenmagnet** | Zwei Kugelmengen zur Zielsumme zusammenführen | 10 Level, Summen 3 bis 17 |
+| **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -68,6 +69,21 @@ Rückgängig und ein Zusatzglas als Hilfe.
 - Zielsummen 3, 5, 7, 10, 11, 12, 13, 14, 15, 17 mit 20 bis 100 Paaren pro
   Level; alle Level sind von Anfang an offen.
 
+### Buchstabensuche
+
+- Ein Level pro Buchstabe (A–Z, Ä, Ö, Ü), alle von Anfang an offen.
+- Im 8×8-Feld stecken je 6 große und 6 kleine Exemplare des Buchstabens.
+  Ablenkung sind vor allem ähnlich aussehende Buchstaben (b/d/p/q, n/m/u …);
+  großes I und kleines l kommen nie zusammen vor, weil sie sich leicht
+  verwechseln lassen.
+- Gefundene Großbuchstaben werden orange, Kleinbuchstaben blau markiert.
+  Beim ersten großen und ersten kleinen Fund sagt die App „großes Be“ bzw.
+  „kleines Be“, bei einem Fehler z. B. „Das ist ein kleines De“.
+- Sterne nach Fehlern: bis 1 Fehler drei, bis 4 Fehler zwei Sterne.
+- Schrift: [Grundschrift von Christian Urff](https://urff.app/grundschrift/)
+  (CC BY 3.0, `assets/fonts/`). Die Namensnennung steht unten in der
+  Buchstabenauswahl.
+
 ## Starten
 
 ```bash
@@ -87,9 +103,10 @@ flutter test     # Logik- und Widget-Tests
 | `lib/farbenlabor/` | Farbenlabor |
 | `lib/schiebepuzzle/` | Schiebepuzzle |
 | `lib/mengenmagnet/` | Mengenmagnet |
+| `lib/buchstaben/` | Buchstabensuche |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
-| `assets/` | Sounds, Musik, Bilder |
+| `assets/` | Sounds, Musik, Bilder, Schrift |
 | `tool/` | Skripte zum Erzeugen von Sounds, Musik, Rätseln und Puzzlebildern |
 
 Ein neues Spiel bekommt einen eigenen Ordner unter `lib/` und einen Eintrag

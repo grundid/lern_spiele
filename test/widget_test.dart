@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
+import 'package:ein_mal_eins/buchstaben/letter_progress.dart';
 import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_progress.dart';
@@ -19,6 +20,7 @@ void main() {
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
@@ -29,6 +31,8 @@ void main() {
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
     expect(find.text('0 / 60'), findsOneWidget);
+    // Buchstabensuche: 29 Buchstaben.
+    expect(find.text('0 / 87'), findsOneWidget);
 
     await tester.tap(find.text('Sternenflug'));
     await tester.pumpAndSettle();
@@ -50,6 +54,7 @@ void main() {
           labProgress: LabProgress.inMemory(),
           slideProgress: SlideProgress.inMemory(),
           magnetProgress: MagnetProgress.inMemory(),
+          letterProgress: LetterProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -69,6 +74,7 @@ void main() {
           labProgress: LabProgress.inMemory(),
           slideProgress: SlideProgress.inMemory(),
           magnetProgress: MagnetProgress.inMemory(),
+          letterProgress: LetterProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -89,6 +95,7 @@ void main() {
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -128,6 +135,7 @@ void main() {
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -157,6 +165,7 @@ void main() {
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Farbenlabor'));
@@ -194,6 +203,7 @@ void main() {
       labProgress: LabProgress.inMemory(),
       slideProgress: slide,
       magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Schiebepuzzle'));
@@ -225,6 +235,7 @@ void main() {
       labProgress: LabProgress.inMemory(),
       slideProgress: SlideProgress.inMemory(),
       magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: LetterProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Mengenmagnet'));
@@ -242,5 +253,42 @@ void main() {
     await tester.tap(find.byTooltip('Zur Übersicht'));
     await tester.pumpAndSettle();
     expect(find.text('Level 10'), findsOneWidget);
+  });
+
+  testWidgets('Buchstabensuche: alle B und b finden', (tester) async {
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final letters = LetterProgress.inMemory();
+    await tester.pumpWidget(LernspieleApp(
+      store: ProgressStore.inMemory(),
+      wordProgress: WordProgress.inMemory(),
+      tierDokuProgress: TierDokuProgress.inMemory(),
+      labProgress: LabProgress.inMemory(),
+      slideProgress: SlideProgress.inMemory(),
+      magnetProgress: MagnetProgress.inMemory(),
+      letterProgress: letters,
+      sound: SoundService.disabled(),
+    ));
+    await tester.tap(find.text('Buchstabensuche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Üü', findRichText: true), findsOneWidget);
+    await tester.tap(find.text('Bb', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Buchstabe B'), findsOneWidget);
+    expect(find.text('0 / 6'), findsNWidgets(2));
+
+    // Alle B und b antippen (auch die im Panel – die zählen nicht).
+    for (final letter in ['B', 'b']) {
+      for (final e in find.text(letter).evaluate().toList()) {
+        await tester.tapAt(tester.getCenter(find.byWidget(e.widget)));
+        await tester.pump();
+      }
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Alle B und b gefunden!'), findsOneWidget);
+    expect(find.text('Ganz ohne Fehler!'), findsOneWidget);
+    expect(letters.starsFor(2), 3);
+    await tester.pump(const Duration(seconds: 3));
   });
 }

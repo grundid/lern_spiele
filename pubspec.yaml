@@ -25,3 +25,7 @@ flutter:
     - assets/music/
     - assets/images/
     - assets/pictures/
+  fonts:
+    - family: Grundschrift
+      fonts:
+        - asset: assets/fonts/Grundschrift-Regular.otf
