@@ -87,9 +87,13 @@ Rückgängig und ein Zusatzglas als Hilfe.
 
 ### Nachspuren
 
-- Pro Buchstabe erst den großen, dann den kleinen Buchstaben nachspuren –
-  mit dem Finger oder dem Apple Pencil. Sobald ein Stift benutzt wird,
-  zählen Finger nicht mehr (Handballen auf dem Display).
+- Pro Buchstabe erst den großen, dann den kleinen Buchstaben je viermal
+  nachspuren (Blatt mit 2 × 2 Feldern) – mit dem Finger oder dem Apple
+  Pencil. Sobald ein Stift benutzt wird, zählen Finger nicht mehr
+  (Handballen auf dem Display).
+- Jedes Feld wird für sich geprüft und bekommt ein grünes Häkchen, sobald
+  es geschafft ist.
+- 16 Stiftfarben zur Auswahl; die gewählte Farbe bleibt gespeichert.
 - Auf einem Blatt mit Lineatur liegt der Buchstabe als helle Spur
   (Grundschrift Regular), darüber die Punkte mit dickem Anfangspunkt
   (Grundschrift Punkt).
@@ -97,7 +101,8 @@ Rückgängig und ein Zusatzglas als Hilfe.
   danebenliegen, aber kein Stück darf fehlen (z. B. der Querstrich beim A,
   i-Punkt, Umlautpunkte). Ist zu viel neben der Spur gekritzelt, heißt es
   „noch einmal“. Reihenfolge und Richtung der Striche werden nicht geprüft.
-- Sterne nach Genauigkeit (Anteil der Linie auf der Spur).
+- Sterne nach der durchschnittlichen Genauigkeit aller acht Buchstaben
+  (Anteil der Linie auf der Spur).
 
 ## Starten
 

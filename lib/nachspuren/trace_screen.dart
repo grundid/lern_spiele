@@ -24,17 +24,40 @@ const _paper = Color(0xFFFFF8E7);
 const _track = Color(0xFFEDE0C8);
 const _dots = Color(0xFF5D4037);
 const _ink = Color(0xFF1E88E5);
+
+/// Stiftfarben zur Auswahl (2 Reihen à 8).
+const tracePenColors = [
+  Color(0xFF1E88E5), // Blau
+  Color(0xFF0D47A1), // Dunkelblau
+  Color(0xFF00ACC1), // Türkis
+  Color(0xFF00897B), // Petrol
+  Color(0xFF43A047), // Grün
+  Color(0xFF7CB342), // Hellgrün
+  Color(0xFFFBC02D), // Gelb
+  Color(0xFFFB8C00), // Orange
+  Color(0xFFF4511E), // Tieforange
+  Color(0xFFE53935), // Rot
+  Color(0xFFD81B60), // Pink
+  Color(0xFFF06292), // Rosa
+  Color(0xFF8E24AA), // Lila
+  Color(0xFF5E35B1), // Violett
+  Color(0xFF6D4C41), // Braun
+  Color(0xFF212121), // Schwarz
+];
 const _inkDone = Color(0xFF43A047);
 
 /// Darunter liegt zu viel neben der Spur: noch einmal versuchen.
 const traceMinAccuracy = 0.55;
 
-/// Sterne aus der schlechtesten Genauigkeit eines Levels.
+/// Sterne aus der durchschnittlichen Genauigkeit eines Levels.
 int traceStars(double accuracy) =>
     accuracy >= 0.85 ? 3 : (accuracy >= 0.7 ? 2 : 1);
 
-/// Lage des Buchstabens auf dem Schreibblatt (quadratisch, Kantenlänge
-/// [size]): Schriftgröße und Schreiblinien.
+/// So oft wird jeder Buchstabe pro Schritt nachgespurt (2 × 2 Felder).
+const traceRepeats = 4;
+
+/// Lage des Buchstabens in einem Feld des Schreibblatts (quadratisch,
+/// Kantenlänge [size]): Schriftgröße und Schreiblinien.
 class TraceLayout {
   TraceLayout(this.size)
       : fontSize = size * 0.66,
@@ -52,12 +75,15 @@ class TraceLayout {
   /// Strichbreite beim Zeichnen.
   double get inkWidth => fontSize * 0.075;
 
-  TextPainter glyph(String letter, String family, Color color) =>
-      TextPainter(
+  static const cells = 120;
+  double get cell => size / cells;
+
+  TextPainter glyph(String letter, String family, Color color) => TextPainter(
         textDirection: TextDirection.ltr,
         text: TextSpan(
           text: letter,
-          style: TextStyle(fontFamily: family, fontSize: fontSize, color: color),
+          style:
+              TextStyle(fontFamily: family, fontSize: fontSize, color: color),
         ),
       )..layout();
 
@@ -67,10 +93,8 @@ class TraceLayout {
     tp.paint(canvas, Offset((size - tp.width) / 2, baseline - base));
   }
 
-  /// Rastert die Spur (Grundschrift Regular) für den [TraceChecker].
-  Future<TraceChecker> buildChecker(String letter) async {
-    const cells = 120;
-    final cell = size / cells;
+  /// Rastert die Spur (Grundschrift Regular) auf [cells] × [cells] Zellen.
+  Future<List<bool>> buildTarget(String letter) async {
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec)..scale(1 / cell);
     paintGlyph(canvas, glyph(letter, grundschrift, Colors.black));
@@ -78,19 +102,60 @@ class TraceLayout {
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     image.dispose();
     final bytes = data!.buffer.asUint8List();
-    return TraceChecker(
-      width: cells,
-      height: cells,
-      target: [for (var i = 0; i < cells * cells; i++) bytes[i * 4 + 3] > 80],
-      // Seitlich darf die Linie gut eine Strichbreite danebenliegen …
-      tolerance: fontSize * 0.06 / cell,
-      // … aber kein Stück der Mittellinie länger als 0,08 em fehlen.
-      maxGap: (fontSize * 0.08 / cell).round(),
-    );
+    return [for (var i = 0; i < cells * cells; i++) bytes[i * 4 + 3] > 80];
+  }
+
+  /// Prüfer für eine gerasterte Spur aus [buildTarget].
+  TraceChecker checkerFor(List<bool> target) => TraceChecker(
+        width: cells,
+        height: cells,
+        target: target,
+        // Seitlich darf die Linie gut eine Strichbreite danebenliegen …
+        tolerance: fontSize * 0.07 / cell,
+        // … aber kein Stück der Mittellinie länger als 0,08 em fehlen.
+        maxGap: (fontSize * 0.08 / cell).round(),
+      );
+
+  Future<TraceChecker> buildChecker(String letter) async =>
+      checkerFor(await buildTarget(letter));
+}
+
+/// Ein Feld des Schreibblatts mit einem Buchstaben zum Nachspuren.
+class _Slot {
+  _Slot(this.origin);
+
+  /// Linke obere Ecke auf dem Blatt.
+  final Offset origin;
+
+  /// Striche in Feldkoordinaten.
+  final List<List<Offset>> strokes = [];
+
+  /// Farbe je Strich (gleich lang wie [strokes]).
+  final List<Color> colors = [];
+  TraceChecker? checker;
+  bool done = false;
+  double accuracy = 0;
+
+  void clear() {
+    strokes.clear();
+    colors.clear();
+    checker?.clear();
+  }
+
+  void replay(double cell) {
+    final c = checker;
+    if (c == null) return;
+    for (final s in strokes) {
+      c.addPoint(s.first / cell);
+      for (var i = 1; i < s.length; i++) {
+        c.addSegment(s[i - 1] / cell, s[i] / cell);
+      }
+    }
   }
 }
 
-/// Spielbildschirm: erst den großen, dann den kleinen Buchstaben nachspuren.
+/// Spielbildschirm: erst den großen, dann den kleinen Buchstaben je viermal
+/// nachspuren.
 class TraceScreen extends StatefulWidget {
   const TraceScreen({
     super.key,
@@ -110,26 +175,31 @@ class TraceScreen extends StatefulWidget {
 class _TraceScreenState extends State<TraceScreen> {
   /// 0 = großer Buchstabe, 1 = kleiner Buchstabe.
   int _step = 0;
+  int _stepsDone = 0;
   final List<double> _accuracies = [];
-  bool get _finished => _accuracies.length == 2;
+  bool get _finished => _stepsDone == 2;
 
-  final List<List<Offset>> _strokes = [];
+  List<_Slot> _slots = [];
+  _Slot? _active;
   int? _pointer;
 
   /// Sobald ein Stift benutzt wurde, zählen Finger nicht mehr (Handballen).
   bool _stylusSeen = false;
 
-  TraceChecker? _checker;
   TraceLayout? _layout;
-  int _checkerGeneration = 0;
+  int _targetGeneration = 0;
 
-  /// Gerade geschafft (grün, keine Eingabe) bzw. Hinweistext.
-  bool _done = false;
+  /// Schritt gerade geschafft (alles grün, keine Eingabe) bzw. Hinweistext.
+  bool _stepDone = false;
   String? _message;
   final List<Timer> _timers = [];
 
   LetterLevel get level => widget.level;
+  Color get _penColor => tracePenColors[
+      widget.progress.penColor.clamp(0, tracePenColors.length - 1)];
+
   String get _letter => _step == 0 ? level.upper : level.lower;
+  int get _slotsDone => _slots.where((s) => s.done).length;
 
   @override
   void initState() {
@@ -149,8 +219,9 @@ class _TraceScreenState extends State<TraceScreen> {
 
   void _announce() => widget.sound.say(
         _step == 0
-            ? 'Spure das große ${level.name} nach. Fang beim dicken Punkt an!'
-            : 'Jetzt das kleine ${level.name}.',
+            ? 'Spure das große ${level.name} viermal nach. '
+                'Fang immer beim dicken Punkt an!'
+            : 'Jetzt das kleine ${level.name}, auch viermal.',
         interrupt: true,
       );
 
@@ -161,47 +232,48 @@ class _TraceScreenState extends State<TraceScreen> {
         },
       ));
 
-  /// Spur für Buchstabe und Größe vorbereiten (asynchron).
-  void _ensureChecker(TraceLayout layout) {
-    if (_layout?.size == layout.size && _checker != null) return;
-    if (_layout?.size == layout.size) return; // wird gerade erstellt
+  /// Felder für Größe und Buchstaben vorbereiten.
+  void _ensureSlots(TraceLayout layout) {
+    if (_layout?.size == layout.size) return;
     _layout = layout;
-    _rebuildChecker();
+    _resetSlots();
   }
 
-  void _rebuildChecker() {
+  void _resetSlots() {
     final layout = _layout;
     if (layout == null) return;
-    final gen = ++_checkerGeneration;
-    _checker = null;
-    layout.buildChecker(_letter).then((c) {
-      if (!mounted || gen != _checkerGeneration) return;
-      // Bereits Gezeichnetes nachtragen.
-      _replay(c, layout);
-      setState(() => _checker = c);
+    final s = layout.size;
+    _slots = [
+      for (var i = 0; i < traceRepeats; i++)
+        _Slot(Offset((i % 2) * s, (i ~/ 2) * s)),
+    ];
+    _active = null;
+    _pointer = null;
+    final gen = ++_targetGeneration;
+    final slots = _slots;
+    layout.buildTarget(_letter).then((target) {
+      if (!mounted || gen != _targetGeneration) return;
+      for (final slot in slots) {
+        slot.checker = layout.checkerFor(target);
+        // Bereits Gezeichnetes nachtragen.
+        slot.replay(layout.cell);
+      }
+      setState(() {});
     });
   }
 
-  void _replay(TraceChecker c, TraceLayout layout) {
-    final cell = layout.size / c.width;
-    for (final s in _strokes) {
-      c.addPoint(s.first / cell);
-      for (var i = 1; i < s.length; i++) {
-        c.addSegment(s[i - 1] / cell, s[i] / cell);
-      }
-    }
-  }
-
+  /// Löscht alle noch nicht geschafften Felder.
   void _clear() {
     setState(() {
-      _strokes.clear();
-      _checker?.clear();
+      for (final s in _slots) {
+        if (!s.done) s.clear();
+      }
       _message = null;
     });
   }
 
   bool _accepts(PointerEvent e) {
-    if (_done || _finished) return false;
+    if (_stepDone || _finished) return false;
     if (e.kind == PointerDeviceKind.stylus ||
         e.kind == PointerDeviceKind.invertedStylus) {
       _stylusSeen = true;
@@ -211,35 +283,42 @@ class _TraceScreenState extends State<TraceScreen> {
   }
 
   void _down(PointerDownEvent e) {
-    if (_pointer != null || !_accepts(e)) return;
+    final layout = _layout;
+    if (_pointer != null || layout == null || !_accepts(e)) return;
+    final s = layout.size;
+    final col = (e.localPosition.dx / s).floor().clamp(0, 1);
+    final row = (e.localPosition.dy / s).floor().clamp(0, 1);
+    final slot = _slots[row * 2 + col];
+    if (slot.done) return;
     _pointer = e.pointer;
-    final p = e.localPosition;
+    _active = slot;
+    final p = e.localPosition - slot.origin;
     setState(() {
       _message = null;
-      _strokes.add([p]);
+      slot.strokes.add([p]);
+      slot.colors.add(_penColor);
     });
-    final c = _checker;
-    if (c != null) c.addPoint(p / (_layout!.size / c.width));
+    slot.checker?.addPoint(p / layout.cell);
   }
 
   void _move(PointerMoveEvent e) {
-    if (e.pointer != _pointer) return;
-    final stroke = _strokes.last;
-    final p = e.localPosition;
+    final slot = _active;
+    if (e.pointer != _pointer || slot == null) return;
+    final stroke = slot.strokes.last;
+    final p = e.localPosition - slot.origin;
     if ((p - stroke.last).distance < 1.5) return;
-    final c = _checker;
-    if (c != null) {
-      final cell = _layout!.size / c.width;
-      c.addSegment(stroke.last / cell, p / cell);
-    }
+    final cell = _layout!.cell;
+    slot.checker?.addSegment(stroke.last / cell, p / cell);
     setState(() => stroke.add(p));
   }
 
   void _up(PointerEvent e) {
     if (e.pointer != _pointer) return;
     _pointer = null;
-    final c = _checker;
-    if (c == null || !c.complete) return;
+    final slot = _active;
+    _active = null;
+    final c = slot?.checker;
+    if (slot == null || c == null || !c.complete) return;
     if (c.accuracy < traceMinAccuracy) {
       widget.sound.play(Sfx.wrong);
       widget.sound.say(
@@ -247,29 +326,38 @@ class _TraceScreenState extends State<TraceScreen> {
         interrupt: true,
       );
       setState(() => _message = 'Noch etwas ungenau – nochmal!');
-      _later(900, _clear);
+      _later(900, () => setState(slot.clear));
       return;
     }
-    _accuracies.add(c.accuracy);
     widget.sound.play(Sfx.correct);
+    setState(() {
+      slot.done = true;
+      slot.accuracy = c.accuracy;
+    });
+    if (_slotsDone < _slots.length) return;
+
+    _accuracies.addAll(_slots.map((s) => s.accuracy));
     widget.sound.say('Super!', interrupt: true);
-    setState(() => _done = true);
+    setState(() {
+      _stepsDone++;
+      _stepDone = true;
+    });
     if (_finished) {
       _later(900, _onFinished);
     } else {
       _later(1500, () {
         setState(() {
           _step = 1;
-          _done = false;
-          _strokes.clear();
+          _stepDone = false;
+          _resetSlots();
         });
-        _rebuildChecker();
         _announce();
       });
     }
   }
 
-  int get _stars => traceStars(_accuracies.reduce(min));
+  int get _stars =>
+      traceStars(_accuracies.reduce((a, b) => a + b) / _accuracies.length);
 
   void _onFinished() {
     widget.progress.completeLevel(level.number, _stars);
@@ -283,12 +371,12 @@ class _TraceScreenState extends State<TraceScreen> {
   void _restart() {
     setState(() {
       _step = 0;
+      _stepsDone = 0;
       _accuracies.clear();
-      _strokes.clear();
-      _done = false;
+      _stepDone = false;
       _message = null;
+      _resetSlots();
     });
-    _rebuildChecker();
     _announce();
   }
 
@@ -315,7 +403,7 @@ class _TraceScreenState extends State<TraceScreen> {
             builder: (context, c) => Stack(
               children: [
                 _buildLayout(c),
-                if (_finished && _done) _buildFinished(c),
+                if (_finished && _stepDone) _buildFinished(c),
               ],
             ),
           ),
@@ -332,8 +420,8 @@ class _TraceScreenState extends State<TraceScreen> {
     final landscape = w > h * 1.1;
     final size =
         landscape ? min(h - 2 * pad, w * 0.62) : min(w - 2 * pad, h * 0.62);
-    final layout = TraceLayout(size);
-    _ensureChecker(layout);
+    final layout = TraceLayout(size / 2);
+    _ensureSlots(layout);
     final sheet = Listener(
       onPointerDown: _down,
       onPointerMove: _move,
@@ -346,13 +434,14 @@ class _TraceScreenState extends State<TraceScreen> {
           painter: _SheetPainter(
             layout: layout,
             letter: _letter,
-            strokes: _strokes,
-            done: _done,
+            slots: _slots,
             // Neu zeichnen, wenn sich Striche ändern.
             version: Object.hashAll([
-              _strokes.length,
-              _strokes.isEmpty ? 0 : _strokes.last.length,
-              _done,
+              for (final s in _slots) ...[
+                s.strokes.length,
+                s.strokes.isEmpty ? 0 : s.strokes.last.length,
+                s.done,
+              ],
             ]),
           ),
         ),
@@ -377,7 +466,7 @@ class _TraceScreenState extends State<TraceScreen> {
   Widget _buildPanel(double unit) {
     Widget stepCard(int step, String letter) {
       final active = step == _step && !_finished;
-      final done = _accuracies.length > step;
+      final done = _stepsDone > step;
       return Container(
         width: unit * 20,
         height: unit * 20,
@@ -405,8 +494,8 @@ class _TraceScreenState extends State<TraceScreen> {
               Positioned(
                 right: unit,
                 top: unit,
-                child: Icon(Icons.check_circle,
-                    color: _inkDone, size: unit * 5),
+                child:
+                    Icon(Icons.check_circle, color: _inkDone, size: unit * 5),
               ),
           ],
         ),
@@ -417,12 +506,18 @@ class _TraceScreenState extends State<TraceScreen> {
         FilledButton.icon(
           onPressed: onTap,
           icon: Icon(icon, size: unit * 4.5),
-          label: Text(
-            label,
-            style: TextStyle(fontSize: unit * 3.4, fontWeight: FontWeight.bold),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style:
+                  TextStyle(fontSize: unit * 3.4, fontWeight: FontWeight.bold),
+            ),
           ),
           style: FilledButton.styleFrom(
             minimumSize: Size(0, unit * 9),
+            padding: EdgeInsets.symmetric(horizontal: unit * 2),
             backgroundColor: Colors.white24,
             foregroundColor: Colors.white,
           ),
@@ -468,28 +563,113 @@ class _TraceScreenState extends State<TraceScreen> {
         ),
         SizedBox(height: unit * 4),
         Expanded(
-          child: Center(
-            child: Text(
-              _message ??
-                  (_done
-                      ? 'Super!'
-                      : 'Fang beim dicken Punkt an und fahre die Punkte nach.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: unit * 4,
-                fontWeight: FontWeight.bold,
-                color: _message != null
-                    ? const Color(0xFFFFAB91)
-                    : (_done ? const Color(0xFFA5D6A7) : Colors.white),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Fortschritt im aktuellen Schritt: ein Kreis je Feld.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < traceRepeats; i++)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: unit * 0.8),
+                      child: Icon(
+                        i < _slotsDone
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: i < _slotsDone ? _inkDone : Colors.white54,
+                        size: unit * 6,
+                      ),
+                    ),
+                ],
               ),
-            ),
+              SizedBox(height: unit * 3),
+              Flexible(
+                child: Text(
+                  _message ??
+                      (_stepDone
+                          ? 'Super!'
+                          : 'Fang beim dicken Punkt an und fahre die Punkte nach.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: unit * 4,
+                    fontWeight: FontWeight.bold,
+                    color: _message != null
+                        ? const Color(0xFFFFAB91)
+                        : (_stepDone ? const Color(0xFFA5D6A7) : Colors.white),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        button(Icons.cleaning_services_rounded, 'Löschen', _clear),
-        SizedBox(height: unit * 2),
-        button(Icons.volume_up_rounded, 'Anhören', _announce),
+        _buildPalette(unit),
+        SizedBox(height: unit * 3),
+        Row(
+          children: [
+            Expanded(
+              child: button(Icons.cleaning_services_rounded, 'Löschen', _clear),
+            ),
+            SizedBox(width: unit * 2),
+            Expanded(
+              child: button(Icons.volume_up_rounded, 'Anhören', _announce),
+            ),
+          ],
+        ),
       ],
     );
+  }
+
+  /// 16 Stiftfarben in zwei Reihen.
+  Widget _buildPalette(double unit) {
+    final selected = widget.progress.penColor;
+    return LayoutBuilder(builder: (context, c) {
+      const perRow = 8;
+      final gap = unit * 1.2;
+      final d = min(unit * 6, (c.maxWidth - gap * (perRow - 1)) / perRow);
+      Widget swatch(int i) {
+        final active = i == selected;
+        return GestureDetector(
+          onTap: () => setState(() => widget.progress.penColor = i),
+          child: Container(
+            width: d,
+            height: d,
+            decoration: BoxDecoration(
+              color: tracePenColors[i],
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active ? Colors.white : Colors.white24,
+                width: active ? d * 0.14 : d * 0.04,
+              ),
+              boxShadow: active
+                  ? const [BoxShadow(color: Colors.black38, blurRadius: 6)]
+                  : null,
+            ),
+            child: active
+                ? Icon(Icons.edit_rounded, color: Colors.white, size: d * 0.5)
+                : null,
+          ),
+        );
+      }
+
+      return Column(
+        children: [
+          for (var row = 0; row < 2; row++)
+            Padding(
+              padding: EdgeInsets.only(top: row == 0 ? 0 : gap),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < perRow; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    swatch(row * perRow + i),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      );
+    });
   }
 
   Widget _buildFinished(BoxConstraints c) {
@@ -549,20 +729,19 @@ class _TraceScreenState extends State<TraceScreen> {
   }
 }
 
-/// Schreibblatt mit Lineatur, Spur, Punkten und den gezeichneten Strichen.
+/// Schreibblatt mit 2 × 2 Feldern: Lineatur, Spur, Punkte und Striche.
 class _SheetPainter extends CustomPainter {
   _SheetPainter({
     required this.layout,
     required this.letter,
-    required this.strokes,
-    required this.done,
+    required this.slots,
     required this.version,
   });
 
+  /// Lage innerhalb eines Feldes.
   final TraceLayout layout;
   final String letter;
-  final List<List<Offset>> strokes;
-  final bool done;
+  final List<_Slot> slots;
   final int version;
 
   static final Map<String, TextPainter> _cache = {};
@@ -575,42 +754,80 @@ class _SheetPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = _paper);
+    final s = layout.size;
 
-    // Lineatur: Ober-, Mittel-, Grund- und Unterlinie.
+    // Lineatur je Zeile: Ober-, Mittel-, Grund- und Unterlinie.
     final line = Paint()
       ..color = const Color(0x552196F3)
       ..strokeWidth = size.width * 0.003;
-    for (final y in [layout.capLine, layout.xLine, layout.descLine]) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
+    final base = Paint()
+      ..color = const Color(0x992196F3)
+      ..strokeWidth = size.width * 0.005;
+    for (final top in [0.0, s]) {
+      for (final y in [layout.capLine, layout.xLine, layout.descLine]) {
+        canvas.drawLine(Offset(0, top + y), Offset(size.width, top + y), line);
+      }
+      canvas.drawLine(Offset(0, top + layout.baseline),
+          Offset(size.width, top + layout.baseline), base);
     }
+    // Trennlinie zwischen linken und rechten Feldern.
     canvas.drawLine(
-      Offset(0, layout.baseline),
-      Offset(size.width, layout.baseline),
-      line
-        ..color = const Color(0x992196F3)
-        ..strokeWidth = size.width * 0.005,
+      Offset(s, s * 0.05),
+      Offset(s, size.height - s * 0.05),
+      Paint()
+        ..color = const Color(0x33795548)
+        ..strokeWidth = size.width * 0.004,
     );
 
-    layout.paintGlyph(canvas, _glyph(grundschrift, _track));
-    layout.paintGlyph(canvas, _glyph(grundschriftPunkt, _dots));
+    final track = _glyph(grundschrift, _track);
+    final dots = _glyph(grundschriftPunkt, _dots);
+    for (final slot in slots) {
+      canvas.save();
+      canvas.translate(slot.origin.dx, slot.origin.dy);
+      canvas.clipRect(Offset.zero & Size.square(s));
+      if (slot.done) {
+        canvas.drawRect(
+          Offset.zero & Size.square(s),
+          Paint()..color = const Color(0x1443A047),
+        );
+        // Häkchen oben rechts im geschafften Feld.
+        final check = TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            text: String.fromCharCode(Icons.check_circle.codePoint),
+            style: TextStyle(
+              fontFamily: Icons.check_circle.fontFamily,
+              package: Icons.check_circle.fontPackage,
+              fontSize: s * 0.13,
+              color: _inkDone,
+            ),
+          ),
+        )..layout();
+        check.paint(canvas, Offset(s * 0.83, s * 0.04));
+      }
+      layout.paintGlyph(canvas, track);
+      layout.paintGlyph(canvas, dots);
 
-    final ink = Paint()
-      ..color = done ? _inkDone : _ink
-      ..strokeWidth = layout.inkWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-    for (final s in strokes) {
-      if (s.length == 1) {
-        canvas.drawCircle(
-            s.first, layout.inkWidth / 2, Paint()..color = ink.color);
-        continue;
+      final ink = Paint()
+        ..strokeWidth = layout.inkWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
+      for (var i = 0; i < slot.strokes.length; i++) {
+        final st = slot.strokes[i];
+        ink.color = slot.colors[i];
+        if (st.length == 1) {
+          canvas.drawCircle(
+              st.first, layout.inkWidth / 2, Paint()..color = ink.color);
+          continue;
+        }
+        final path = Path()..moveTo(st.first.dx, st.first.dy);
+        for (final p in st.skip(1)) {
+          path.lineTo(p.dx, p.dy);
+        }
+        canvas.drawPath(path, ink);
       }
-      final path = Path()..moveTo(s.first.dx, s.first.dy);
-      for (final p in s.skip(1)) {
-        path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(path, ink);
+      canvas.restore();
     }
   }
 
@@ -618,6 +835,7 @@ class _SheetPainter extends CustomPainter {
   bool shouldRepaint(_SheetPainter old) =>
       old.version != version ||
       old.letter != letter ||
+      old.slots != slots ||
       old.layout.size != layout.size;
 }
 

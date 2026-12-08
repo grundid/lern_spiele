@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:ein_mal_eins/buchstaben/letter_levels.dart';
 import 'package:ein_mal_eins/nachspuren/trace_checker.dart';
+import 'package:ein_mal_eins/nachspuren/trace_progress.dart';
 import 'package:ein_mal_eins/nachspuren/trace_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Spur: senkrechter Strich bei x = 25 von y = 10 bis 40, 3 Zellen breit.
 TraceChecker lineChecker() => TraceChecker(
@@ -87,6 +89,19 @@ void main() {
     c.clear();
     expect(c.coverage, 0);
     expect(c.hasInk, isFalse);
+  });
+
+  test('16 Stiftfarben, Auswahl wird gespeichert', () async {
+    expect(tracePenColors.length, 16);
+    expect(tracePenColors.toSet().length, 16);
+    SharedPreferences.setMockInitialValues({});
+    final a = await TraceProgress.load();
+    expect(a.penColor, 0);
+    a.penColor = 9;
+    a.completeLevel(1, 2);
+    final b = await TraceProgress.load();
+    expect(b.penColor, 9);
+    expect(b.starsFor(1), 2);
   });
 
   test('Sterne aus der Genauigkeit', () {
