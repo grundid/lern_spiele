@@ -4,6 +4,7 @@ import 'audio/sound_service.dart';
 import 'buchstaben/letter_progress.dart';
 import 'logic/progress_store.dart';
 import 'nachspuren/trace_progress.dart';
+import 'rechentresor/safe_progress.dart';
 import 'screens/main_menu_screen.dart';
 import 'farbenlabor/lab_progress.dart';
 import 'mengenmagnet/magnet_progress.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   final letterProgress = await LetterProgress.load();
   final traceProgress = await TraceProgress.load();
   final huntProgress = await HuntProgress.load();
+  final safeProgress = await SafeProgress.load();
   final sound = await SoundService.load();
   runApp(LernspieleApp(
     store: store,
@@ -34,6 +36,7 @@ Future<void> main() async {
     letterProgress: letterProgress,
     traceProgress: traceProgress,
     huntProgress: huntProgress,
+    safeProgress: safeProgress,
     sound: sound,
   ));
 }
@@ -50,6 +53,7 @@ class LernspieleApp extends StatelessWidget {
     required this.letterProgress,
     required this.traceProgress,
     required this.huntProgress,
+    required this.safeProgress,
     required this.sound,
   });
 
@@ -62,6 +66,7 @@ class LernspieleApp extends StatelessWidget {
   final LetterProgress letterProgress;
   final TraceProgress traceProgress;
   final HuntProgress huntProgress;
+  final SafeProgress safeProgress;
   final SoundService sound;
 
   @override
@@ -86,6 +91,7 @@ class LernspieleApp extends StatelessWidget {
         letterProgress: letterProgress,
         traceProgress: traceProgress,
         huntProgress: huntProgress,
+        safeProgress: safeProgress,
         sound: sound,
       ),
     );

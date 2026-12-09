@@ -138,6 +138,49 @@ def boost():
     return out
 
 
+def tick():
+    # Rastendes Klicken des Zahlenrads: kurzer, trockener Knack
+    rng = random.Random(11)
+    out = []
+    for i in range(int(RATE * 0.025)):
+        t = i / RATE
+        env = math.exp(-260 * t)
+        s = 0.6 * rng.uniform(-1, 1) + math.sin(2 * math.pi * 3400 * t)
+        out.append(0.3 * env * s)
+    return out
+
+
+def unlock():
+    # Tresor springt auf: zwei metallische Klicks, dann ein tiefes „Klack“
+    rng = random.Random(5)
+
+    def click(freq, volume, decay):
+        out = []
+        for i in range(int(RATE * 0.08)):
+            t = i / RATE
+            env = math.exp(-decay * t)
+            s = 0.5 * rng.uniform(-1, 1) + math.sin(2 * math.pi * freq * t)
+            out.append(volume * env * s)
+        return out
+
+    clack = []
+    for i in range(int(RATE * 0.35)):
+        t = i / RATE
+        env = min(1.0, t / 0.002) * math.exp(-18 * t)
+        s = (
+            math.sin(2 * math.pi * 140 * t)
+            + 0.5 * math.sin(2 * math.pi * 410 * t) * math.exp(-30 * t)
+            + 0.3 * rng.uniform(-1, 1) * math.exp(-60 * t)
+        )
+        clack.append(0.7 * env * s)
+    return mix(
+        (0.0, click(2600, 0.45, 90)),
+        (0.07, click(3100, 0.4, 90)),
+        (0.16, clack),
+        (0.17, bell(1760.0, 0.4, 0.18, 9)),
+    )
+
+
 if __name__ == "__main__":
     write("correct.wav", correct())
     write("wrong.wav", wrong())
@@ -146,4 +189,6 @@ if __name__ == "__main__":
     write("level_done.wav", level_done())
     write("boost.wav", boost())
     write("pour.wav", pour())
+    write("tick.wav", tick())
+    write("unlock.wav", unlock())
     print("Sounds erzeugt in", os.path.normpath(OUT))

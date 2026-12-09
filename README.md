@@ -18,6 +18,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Buchstabensuche** | Einen Buchstaben groß und klein in einem Buchstabenfeld finden | 29 Level: A–Z, Ä, Ö, Ü |
 | **Nachspuren** | Gepunktete Buchstaben mit Finger oder Stift nachzeichnen | 29 Level: A–Z, Ä, Ö, Ü, dazu „Mein Name“ |
 | **Zahlenjagd** | Von 0 aus mit Plus-Sprüngen über die Hundertertafel zur Zielzahl | 9 Grundübungen + Masterlevel |
+| **Rechentresor** | Schriftlich addieren: Zahlenräder unter jeder Spalte auf die Summe drehen | 8 Level + Masterlevel |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -146,6 +147,30 @@ Rückgängig und ein Zusatzglas als Hilfe.
 - Keine Sprachausgabe in diesem Spiel, nur Soundeffekte und Musik.
 - Sterne nach Fehlern: 0 = 3 Sterne, bis 2 = 2 Sterne, sonst 1 Stern.
 
+### Rechentresor
+
+- Schriftliches Addieren auf kariertem Papier: Die Zahlen stehen
+  rechtsbündig untereinander, darüber die Stellenwerte (E, Z, H, T).
+- Unter jeder Spalte sitzt ein Zahlenrad wie beim iOS-Date-Picker (0–19 bei
+  zwei Zahlen, 0–29 bei drei). Drehbar ist nur das Rad der aktiven Spalte,
+  angefangen bei den Einern; die Spalte ist gelb hinterlegt.
+- Bleibt das Rad auf der Spaltensumme (samt Übertrag) stehen, klickt es wie
+  ein Tresor: Die Einerziffer wandert nach unten ins Ergebnis, die
+  Zehnerziffer als kleiner Übertrag in die nächste Spalte. In der letzten
+  Spalte kommen beide Ziffern ins Ergebnis.
+- Bleibt das Rad auf einer falschen Zahl stehen, passiert nichts: kein
+  Fehlerton, kein Rot, keine Hilfe. Das Rad bleibt beim Drehen orange; das
+  Kind merkt am Klick, wann die Summe stimmt.
+- Die Ziffern im Ergebnis und beim Übertrag erscheinen erst, wenn sie nach
+  dem Klick dorthin geflogen sind.
+- Level: 1 zweistellig ohne Übertrag, 2 zweistellig mit Übertrag,
+  3 dreistellig ohne, 4 dreistellig mit, 5 vierstellig, 6–8 drei Zahlen
+  (zwei-, drei-, vierstellig). Master: zwei oder drei Zahlen, drei- bis
+  vierstellig, auch verschieden lang. Zehn Aufgaben pro Level, im Master
+  zwanzig; links zeigt ein Balken, wie viele Tresore schon geknackt sind.
+  Kein Zeitlimit.
+- Fehler werden nicht gezählt: Ein geschafftes Level gibt drei Sterne.
+
 ## Starten
 
 ```bash
@@ -168,6 +193,7 @@ flutter test     # Logik- und Widget-Tests
 | `lib/buchstaben/` | Buchstabensuche (und gemeinsame Buchstabenauswahl) |
 | `lib/nachspuren/` | Nachspuren |
 | `lib/zahlenjagd/` | Zahlenjagd |
+| `lib/rechentresor/` | Rechentresor |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
 | `assets/` | Sounds, Musik, Bilder, Schrift |

@@ -10,6 +10,9 @@ import '../logic/levels.dart';
 import '../nachspuren/trace_progress.dart';
 import '../nachspuren/trace_screen.dart';
 import '../logic/progress_store.dart';
+import '../rechentresor/safe_levels.dart';
+import '../rechentresor/safe_progress.dart';
+import '../rechentresor/safe_screen.dart';
 import '../mengenmagnet/blob_painter.dart';
 import '../mengenmagnet/magnet_level_screen.dart';
 import '../mengenmagnet/magnet_levels.dart';
@@ -72,6 +75,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.letterProgress,
     required this.traceProgress,
     required this.huntProgress,
+    required this.safeProgress,
     required this.sound,
   });
 
@@ -84,6 +88,7 @@ class MainMenuScreen extends StatelessWidget {
   final LetterProgress letterProgress;
   final TraceProgress traceProgress;
   final HuntProgress huntProgress;
+  final SafeProgress safeProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -183,6 +188,14 @@ class MainMenuScreen extends StatelessWidget {
         progress: '${huntProgress.totalStars} / ${huntLevels.length * 3}',
         open: () => HuntLevelScreen(progress: huntProgress, sound: sound),
       ),
+      _GameEntry(
+        title: 'Rechentresor',
+        description: 'Dreh die Zahlenräder und rechne schriftlich plus!',
+        art: const SafeArt(),
+        colors: const [Color(0xFF90A4AE), Color(0xFF263238)],
+        progress: '${safeProgress.totalStars} / ${safeLevels.length * 3}',
+        open: () => SafeLevelScreen(progress: safeProgress, sound: sound),
+      ),
     ];
   }
 
@@ -209,6 +222,7 @@ class MainMenuScreen extends StatelessWidget {
               letterProgress,
               traceProgress,
               huntProgress,
+              safeProgress,
             ]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>
