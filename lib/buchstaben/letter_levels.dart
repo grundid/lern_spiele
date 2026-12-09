@@ -5,7 +5,8 @@ import 'package:flutter/widgets.dart';
 const grundschrift = 'Grundschrift';
 
 /// Namensnennung, die die Lizenz der Schrift verlangt.
-const grundschriftCredit = 'Schrift: Grundschrift von Christian Urff (CC BY 3.0)';
+const grundschriftCredit =
+    'Schrift: Grundschrift von Christian Urff (CC BY 3.0)';
 
 /// Textstil in Grundschrift.
 TextStyle grundschriftStyle({required double fontSize, Color? color}) =>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'audio/sound_service.dart';
+import 'blitzrechnen/blitz_progress.dart';
 import 'buchstaben/letter_progress.dart';
 import 'logic/progress_store.dart';
 import 'nachspuren/trace_progress.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
   final traceProgress = await TraceProgress.load();
   final huntProgress = await HuntProgress.load();
   final safeProgress = await SafeProgress.load();
+  final blitzProgress = await BlitzProgress.load();
   final sound = await SoundService.load();
   runApp(LernspieleApp(
     store: store,
@@ -37,6 +39,7 @@ Future<void> main() async {
     traceProgress: traceProgress,
     huntProgress: huntProgress,
     safeProgress: safeProgress,
+    blitzProgress: blitzProgress,
     sound: sound,
   ));
 }
@@ -54,6 +57,7 @@ class LernspieleApp extends StatelessWidget {
     required this.traceProgress,
     required this.huntProgress,
     required this.safeProgress,
+    required this.blitzProgress,
     required this.sound,
   });
 
@@ -67,6 +71,7 @@ class LernspieleApp extends StatelessWidget {
   final TraceProgress traceProgress;
   final HuntProgress huntProgress;
   final SafeProgress safeProgress;
+  final BlitzProgress blitzProgress;
   final SoundService sound;
 
   @override
@@ -92,6 +97,7 @@ class LernspieleApp extends StatelessWidget {
         traceProgress: traceProgress,
         huntProgress: huntProgress,
         safeProgress: safeProgress,
+        blitzProgress: blitzProgress,
         sound: sound,
       ),
     );

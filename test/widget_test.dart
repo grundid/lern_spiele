@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
+import 'package:ein_mal_eins/blitzrechnen/blitz_progress.dart';
 import 'package:ein_mal_eins/buchstaben/letter_progress.dart';
 import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
@@ -28,13 +29,13 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
     expect(find.text('Bald mehr Spiele'), findsOneWidget);
     // Sternenflug, Mengenmagnet und Zahlenjagd haben je 10 Level.
     expect(find.text('0 / 30'), findsNWidgets(3));
-    expect(find.text('0 / 36'), findsOneWidget);
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
     expect(find.text('0 / 60'), findsOneWidget);
@@ -42,6 +43,8 @@ void main() {
     expect(find.text('0 / 87'), findsNWidgets(2));
     // Rechentresor hat 9 Level.
     expect(find.text('0 / 27'), findsOneWidget);
+    // Blitzrechnen hat 12 Level.
+    expect(find.text('0 / 36'), findsNWidgets(2));
 
     await tester.tap(find.text('Sternenflug'));
     await tester.pumpAndSettle();
@@ -67,6 +70,7 @@ void main() {
           traceProgress: TraceProgress.inMemory(),
           huntProgress: HuntProgress.inMemory(),
           safeProgress: SafeProgress.inMemory(),
+          blitzProgress: BlitzProgress.inMemory(),
           sound: sound),
     );
     expect(sound.muted, isFalse);
@@ -90,6 +94,7 @@ void main() {
           traceProgress: TraceProgress.inMemory(),
           huntProgress: HuntProgress.inMemory(),
           safeProgress: SafeProgress.inMemory(),
+          blitzProgress: BlitzProgress.inMemory(),
           sound: sound),
     );
     expect(sound.musicOn, isTrue);
@@ -114,6 +119,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Wortsuche'));
@@ -157,6 +163,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('TierDoku'));
@@ -190,6 +197,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Farbenlabor'));
@@ -231,6 +239,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Schiebepuzzle'));
@@ -266,6 +275,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Mengenmagnet'));
@@ -301,6 +311,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Buchstabensuche'));
@@ -340,6 +351,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Nachspuren'));
@@ -371,6 +383,7 @@ void main() {
       traceProgress: trace,
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Nachspuren'));
@@ -411,6 +424,7 @@ void main() {
       traceProgress: TraceProgress.inMemory(),
       huntProgress: HuntProgress.inMemory(),
       safeProgress: SafeProgress.inMemory(),
+      blitzProgress: BlitzProgress.inMemory(),
       sound: SoundService.disabled(),
     ));
     await tester.tap(find.text('Zahlenjagd'));

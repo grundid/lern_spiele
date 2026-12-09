@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../blitzrechnen/blitz_levels.dart';
+import '../blitzrechnen/blitz_progress.dart';
+import '../blitzrechnen/blitz_screen.dart';
 import '../buchstaben/letter_level_screen.dart';
 import '../buchstaben/letter_levels.dart';
 import '../buchstaben/letter_progress.dart';
@@ -76,6 +79,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.traceProgress,
     required this.huntProgress,
     required this.safeProgress,
+    required this.blitzProgress,
     required this.sound,
   });
 
@@ -89,6 +93,7 @@ class MainMenuScreen extends StatelessWidget {
   final TraceProgress traceProgress;
   final HuntProgress huntProgress;
   final SafeProgress safeProgress;
+  final BlitzProgress blitzProgress;
   final SoundService sound;
 
   List<_GameEntry> get _games {
@@ -196,6 +201,14 @@ class MainMenuScreen extends StatelessWidget {
         progress: '${safeProgress.totalStars} / ${safeLevels.length * 3}',
         open: () => SafeLevelScreen(progress: safeProgress, sound: sound),
       ),
+      _GameEntry(
+        title: 'Blitzrechnen',
+        description: 'Das Einmaleins im Schnelldurchlauf – auf Zeit!',
+        art: const BlitzArt(),
+        colors: const [Color(0xFFFFD54F), Color(0xFF4A148C)],
+        progress: '${blitzProgress.totalStars} / ${blitzLevels.length * 3}',
+        open: () => BlitzLevelScreen(progress: blitzProgress, sound: sound),
+      ),
     ];
   }
 
@@ -223,6 +236,7 @@ class MainMenuScreen extends StatelessWidget {
               traceProgress,
               huntProgress,
               safeProgress,
+              blitzProgress,
             ]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>

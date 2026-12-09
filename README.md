@@ -19,6 +19,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Nachspuren** | Gepunktete Buchstaben mit Finger oder Stift nachzeichnen | 29 Level: A–Z, Ä, Ö, Ü, dazu „Mein Name“ |
 | **Zahlenjagd** | Von 0 aus mit Plus-Sprüngen über die Hundertertafel zur Zielzahl | 9 Grundübungen + Masterlevel |
 | **Rechentresor** | Schriftlich addieren: Zahlenräder unter jeder Spalte auf die Summe drehen | 8 Level + Masterlevel |
+| **Blitzrechnen** | Kleines und großes Einmaleins im Schnelldurchlauf mit vier Antworten, auf Zeit | je 5 Level + Masterlevel |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -171,6 +172,22 @@ Rückgängig und ein Zusatzglas als Hilfe.
   Kein Zeitlimit.
 - Fehler werden nicht gezählt: Ein geschafftes Level gibt drei Sterne.
 
+### Blitzrechnen
+
+- Zwei Abschnitte mit je 100 Aufgaben: kleines Einmaleins (1–10 × 1–10)
+  und großes Einmaleins (11–20 × 1–10, Faktoren in zufälliger Reihenfolge).
+- Groß steht die Aufgabe, darunter läuft pro Aufgabe ein Timer-Strahl ab;
+  vier Antwortknöpfe, davon drei typische Verwechslungen (Nachbarn aus der
+  Reihe, vertauschte Ziffern, um 10 daneben).
+- Zeit pro Aufgabe – kleines Einmaleins: 10, 8, 6, 5, 4 s, Master 3 s;
+  großes Einmaleins: 15, 12, 10, 8, 6 s, Master 5 s.
+- Falsch getippt oder Zeit abgelaufen: Die Lösung wird kurz gezeigt, die
+  Aufgabe kommt vier Aufgaben später wieder. Das Level ist geschafft, wenn
+  alle 100 Aufgaben einmal richtig beantwortet sind (Zähler „37 / 100“);
+  verlieren kann man nicht.
+- Sterne nach Fehlern (auch abgelaufene Zeit): 0 = 3 Sterne, bis 5 = 2
+  Sterne, sonst 1 Stern.
+
 ## Starten
 
 ```bash
@@ -194,6 +211,7 @@ flutter test     # Logik- und Widget-Tests
 | `lib/nachspuren/` | Nachspuren |
 | `lib/zahlenjagd/` | Zahlenjagd |
 | `lib/rechentresor/` | Rechentresor |
+| `lib/blitzrechnen/` | Blitzrechnen |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
 | `assets/` | Sounds, Musik, Bilder, Schrift |
