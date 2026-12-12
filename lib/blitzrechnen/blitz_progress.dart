@@ -7,19 +7,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Fortschritt bei Blitzrechnen: Sterne pro Level. Alle Level sind von
 /// Anfang an offen.
 class BlitzProgress extends ChangeNotifier {
-  BlitzProgress._(this._prefs);
+  BlitzProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  BlitzProgress.inMemory() : _prefs = null;
+  BlitzProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'blitzrechnen_v1';
+  static const _baseKey = 'blitzrechnen_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
 
-  static Future<BlitzProgress> load() async {
+  static Future<BlitzProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = BlitzProgress._(prefs);
+    final progress = BlitzProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

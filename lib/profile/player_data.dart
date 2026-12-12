@@ -1,0 +1,106 @@
+import 'package:flutter/foundation.dart';
+
+import '../blitzrechnen/blitz_progress.dart';
+import '../buchstaben/letter_progress.dart';
+import '../farbenlabor/lab_progress.dart';
+import '../logic/progress_store.dart';
+import '../mengenmagnet/magnet_progress.dart';
+import '../nachspuren/trace_progress.dart';
+import '../rechentresor/safe_progress.dart';
+import '../schiebepuzzle/slide_progress.dart';
+import '../tierdoku/tierdoku_progress.dart';
+import '../wordsearch/word_progress.dart';
+import '../zahlenjagd/hunt_progress.dart';
+import 'profile_store.dart';
+
+/// Alle Spielstände eines Spielers.
+class PlayerData {
+  PlayerData({
+    required this.store,
+    required this.wordProgress,
+    required this.tierDokuProgress,
+    required this.labProgress,
+    required this.slideProgress,
+    required this.magnetProgress,
+    required this.letterProgress,
+    required this.traceProgress,
+    required this.huntProgress,
+    required this.safeProgress,
+    required this.blitzProgress,
+  });
+
+  /// Für Tests: ohne Speicherung; einzelne Spielstände lassen sich vorgeben.
+  factory PlayerData.inMemory({
+    ProgressStore? store,
+    WordProgress? wordProgress,
+    TierDokuProgress? tierDokuProgress,
+    LabProgress? labProgress,
+    SlideProgress? slideProgress,
+    MagnetProgress? magnetProgress,
+    LetterProgress? letterProgress,
+    TraceProgress? traceProgress,
+    HuntProgress? huntProgress,
+    SafeProgress? safeProgress,
+    BlitzProgress? blitzProgress,
+  }) =>
+      PlayerData(
+        store: store ?? ProgressStore.inMemory(),
+        wordProgress: wordProgress ?? WordProgress.inMemory(),
+        tierDokuProgress: tierDokuProgress ?? TierDokuProgress.inMemory(),
+        labProgress: labProgress ?? LabProgress.inMemory(),
+        slideProgress: slideProgress ?? SlideProgress.inMemory(),
+        magnetProgress: magnetProgress ?? MagnetProgress.inMemory(),
+        letterProgress: letterProgress ?? LetterProgress.inMemory(),
+        traceProgress: traceProgress ?? TraceProgress.inMemory(),
+        huntProgress: huntProgress ?? HuntProgress.inMemory(),
+        safeProgress: safeProgress ?? SafeProgress.inMemory(),
+        blitzProgress: blitzProgress ?? BlitzProgress.inMemory(),
+      );
+
+  /// Lädt die Spielstände des Profils. Für „Mein Name“ beim Nachspuren
+  /// wird der Profilname eingetragen, solange dort noch keiner steht.
+  static Future<PlayerData> load(Profile profile) async {
+    final prefix = profile.prefix;
+    final data = PlayerData(
+      store: await ProgressStore.load(prefix: prefix),
+      wordProgress: await WordProgress.load(prefix: prefix),
+      tierDokuProgress: await TierDokuProgress.load(prefix: prefix),
+      labProgress: await LabProgress.load(prefix: prefix),
+      slideProgress: await SlideProgress.load(prefix: prefix),
+      magnetProgress: await MagnetProgress.load(prefix: prefix),
+      letterProgress: await LetterProgress.load(prefix: prefix),
+      traceProgress: await TraceProgress.load(prefix: prefix),
+      huntProgress: await HuntProgress.load(prefix: prefix),
+      safeProgress: await SafeProgress.load(prefix: prefix),
+      blitzProgress: await BlitzProgress.load(prefix: prefix),
+    );
+    data.traceProgress.name ??= profile.name;
+    return data;
+  }
+
+  final ProgressStore store;
+  final WordProgress wordProgress;
+  final TierDokuProgress tierDokuProgress;
+  final LabProgress labProgress;
+  final SlideProgress slideProgress;
+  final MagnetProgress magnetProgress;
+  final LetterProgress letterProgress;
+  final TraceProgress traceProgress;
+  final HuntProgress huntProgress;
+  final SafeProgress safeProgress;
+  final BlitzProgress blitzProgress;
+
+  Listenable get listenable => Listenable.merge([
+        store,
+        wordProgress,
+        tierDokuProgress,
+        labProgress,
+        slideProgress,
+        magnetProgress,
+        letterProgress,
+        traceProgress,
+        huntProgress,
+        safeProgress,
+        blitzProgress,
+      ]);
+}

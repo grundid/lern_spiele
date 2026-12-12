@@ -1,37 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
-import 'package:ein_mal_eins/blitzrechnen/blitz_progress.dart';
 import 'package:ein_mal_eins/buchstaben/letter_progress.dart';
-import 'package:ein_mal_eins/logic/progress_store.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
-import 'package:ein_mal_eins/farbenlabor/lab_progress.dart';
 import 'package:ein_mal_eins/main.dart';
+import 'package:ein_mal_eins/profile/player_data.dart';
+import 'package:ein_mal_eins/screens/main_menu_screen.dart';
 import 'package:ein_mal_eins/nachspuren/trace_progress.dart';
-import 'package:ein_mal_eins/rechentresor/safe_progress.dart';
-import 'package:ein_mal_eins/mengenmagnet/magnet_progress.dart';
 import 'package:ein_mal_eins/schiebepuzzle/slide_progress.dart';
 import 'package:ein_mal_eins/tierdoku/tierdoku_progress.dart';
-import 'package:ein_mal_eins/wordsearch/word_progress.dart';
-import 'package:ein_mal_eins/zahlenjagd/hunt_progress.dart';
 import 'package:ein_mal_eins/zahlenjagd/hunt_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('Hauptmenü führt zum Sternenflug und zurück', (tester) async {
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
     expect(find.text('Bald mehr Spiele'), findsOneWidget);
     // Sternenflug, Mengenmagnet und Zahlenjagd haben je 10 Level.
@@ -59,19 +42,7 @@ void main() {
   testWidgets('Ton lässt sich stummschalten', (tester) async {
     final sound = SoundService.disabled();
     await tester.pumpWidget(
-      LernspieleApp(
-          store: ProgressStore.inMemory(),
-          wordProgress: WordProgress.inMemory(),
-          tierDokuProgress: TierDokuProgress.inMemory(),
-          labProgress: LabProgress.inMemory(),
-          slideProgress: SlideProgress.inMemory(),
-          magnetProgress: MagnetProgress.inMemory(),
-          letterProgress: LetterProgress.inMemory(),
-          traceProgress: TraceProgress.inMemory(),
-          huntProgress: HuntProgress.inMemory(),
-          safeProgress: SafeProgress.inMemory(),
-          blitzProgress: BlitzProgress.inMemory(),
-          sound: sound),
+      menuApp(PlayerData.inMemory(), sound),
     );
     expect(sound.muted, isFalse);
     await tester.tap(find.byTooltip('Ton ausschalten'));
@@ -83,19 +54,7 @@ void main() {
   testWidgets('Musik lässt sich ausschalten', (tester) async {
     final sound = SoundService.disabled();
     await tester.pumpWidget(
-      LernspieleApp(
-          store: ProgressStore.inMemory(),
-          wordProgress: WordProgress.inMemory(),
-          tierDokuProgress: TierDokuProgress.inMemory(),
-          labProgress: LabProgress.inMemory(),
-          slideProgress: SlideProgress.inMemory(),
-          magnetProgress: MagnetProgress.inMemory(),
-          letterProgress: LetterProgress.inMemory(),
-          traceProgress: TraceProgress.inMemory(),
-          huntProgress: HuntProgress.inMemory(),
-          safeProgress: SafeProgress.inMemory(),
-          blitzProgress: BlitzProgress.inMemory(),
-          sound: sound),
+      menuApp(PlayerData.inMemory(), sound),
     );
     expect(sound.musicOn, isTrue);
     await tester.tap(find.byTooltip('Musik ausschalten'));
@@ -108,20 +67,8 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     await tester.tap(find.text('Wortsuche'));
     await tester.pumpAndSettle();
     expect(find.text('Tiere'), findsOneWidget);
@@ -152,20 +99,11 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final progress = TierDokuProgress.inMemory();
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: progress,
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester.pumpWidget(menuApp(
+        PlayerData.inMemory(
+          tierDokuProgress: progress,
+        ),
+        SoundService.disabled()));
     await tester.tap(find.text('TierDoku'));
     await tester.pumpAndSettle();
     expect(find.text('Wähle dein Tier!'), findsOneWidget);
@@ -186,20 +124,8 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     await tester.tap(find.text('Farbenlabor'));
     await tester.pumpAndSettle();
     expect(find.text('3 Farben'), findsNWidgets(2));
@@ -228,20 +154,11 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final slide = SlideProgress.inMemory();
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: slide,
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester.pumpWidget(menuApp(
+        PlayerData.inMemory(
+          slideProgress: slide,
+        ),
+        SoundService.disabled()));
     await tester.tap(find.text('Schiebepuzzle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Zahlen'));
@@ -264,20 +181,8 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     await tester.tap(find.text('Mengenmagnet'));
     await tester.pumpAndSettle();
     // Alle zehn Summen sind offen.
@@ -300,20 +205,11 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final letters = LetterProgress.inMemory();
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: letters,
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester.pumpWidget(menuApp(
+        PlayerData.inMemory(
+          letterProgress: letters,
+        ),
+        SoundService.disabled()));
     await tester.tap(find.text('Buchstabensuche'));
     await tester.pumpAndSettle();
     expect(find.text('Üü', findRichText: true), findsOneWidget);
@@ -340,20 +236,8 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     await tester.tap(find.text('Nachspuren'));
     await tester.pumpAndSettle();
     expect(find.text('Fahre die Punkte mit dem Finger oder Stift nach!'),
@@ -372,20 +256,11 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final trace = TraceProgress.inMemory();
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: trace,
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester.pumpWidget(menuApp(
+        PlayerData.inMemory(
+          traceProgress: trace,
+        ),
+        SoundService.disabled()));
     await tester.tap(find.text('Nachspuren'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Namen eingeben'));
@@ -413,20 +288,8 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(LernspieleApp(
-      store: ProgressStore.inMemory(),
-      wordProgress: WordProgress.inMemory(),
-      tierDokuProgress: TierDokuProgress.inMemory(),
-      labProgress: LabProgress.inMemory(),
-      slideProgress: SlideProgress.inMemory(),
-      magnetProgress: MagnetProgress.inMemory(),
-      letterProgress: LetterProgress.inMemory(),
-      traceProgress: TraceProgress.inMemory(),
-      huntProgress: HuntProgress.inMemory(),
-      safeProgress: SafeProgress.inMemory(),
-      blitzProgress: BlitzProgress.inMemory(),
-      sound: SoundService.disabled(),
-    ));
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     await tester.tap(find.text('Zahlenjagd'));
     await tester.pumpAndSettle();
     expect(find.text('Master'), findsOneWidget);
@@ -451,3 +314,8 @@ void main() {
     expect(find.text('Master'), findsOneWidget);
   });
 }
+
+Widget menuApp(PlayerData player, SoundService sound) => MaterialApp(
+      theme: lernspieleTheme,
+      home: MainMenuScreen(player: player, sound: sound),
+    );

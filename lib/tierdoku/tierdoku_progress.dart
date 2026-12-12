@@ -9,21 +9,26 @@ import 'animals.dart';
 /// Fortschritt in TierDoku: Sterne pro Level, gewähltes Tier und ob die
 /// Hilfe-Kreuze eingeschaltet sind.
 class TierDokuProgress extends ChangeNotifier {
-  TierDokuProgress._(this._prefs);
+  TierDokuProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  TierDokuProgress.inMemory() : _prefs = null;
+  TierDokuProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'tierdoku_v1';
+  static const _baseKey = 'tierdoku_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
   Animal _animal = Animal.katze;
   bool _autoCross = true;
 
-  static Future<TierDokuProgress> load() async {
+  static Future<TierDokuProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = TierDokuProgress._(prefs);
+    final progress = TierDokuProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

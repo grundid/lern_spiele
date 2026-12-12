@@ -7,19 +7,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Fortschritt in der Buchstabensuche: Sterne pro Level. Alle Level sind von
 /// Anfang an offen – jeder Buchstabe ist ein eigenes Lernziel.
 class LetterProgress extends ChangeNotifier {
-  LetterProgress._(this._prefs);
+  LetterProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  LetterProgress.inMemory() : _prefs = null;
+  LetterProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'buchstabensuche_v1';
+  static const _baseKey = 'buchstabensuche_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
 
-  static Future<LetterProgress> load() async {
+  static Future<LetterProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = LetterProgress._(prefs);
+    final progress = LetterProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

@@ -7,19 +7,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Fortschritt im Mengenmagnet: Sterne pro Level. Alle Level sind von
 /// Anfang an offen – jede Summe ist ein eigenes Lernziel.
 class MagnetProgress extends ChangeNotifier {
-  MagnetProgress._(this._prefs);
+  MagnetProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  MagnetProgress.inMemory() : _prefs = null;
+  MagnetProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'mengenmagnet_v1';
+  static const _baseKey = 'mengenmagnet_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
 
-  static Future<MagnetProgress> load() async {
+  static Future<MagnetProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = MagnetProgress._(prefs);
+    final progress = MagnetProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

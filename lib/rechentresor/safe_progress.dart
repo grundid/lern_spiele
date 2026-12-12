@@ -7,19 +7,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Fortschritt im Rechentresor: Sterne pro Level. Alle Level sind von
 /// Anfang an offen.
 class SafeProgress extends ChangeNotifier {
-  SafeProgress._(this._prefs);
+  SafeProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  SafeProgress.inMemory() : _prefs = null;
+  SafeProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'rechentresor_v1';
+  static const _baseKey = 'rechentresor_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
 
-  static Future<SafeProgress> load() async {
+  static Future<SafeProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = SafeProgress._(prefs);
+    final progress = SafeProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

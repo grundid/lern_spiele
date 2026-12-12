@@ -1,9 +1,23 @@
 # Lernspiele
 
 Eine Sammlung von Lern- und Knobelspielen für Kinder (Flutter, iOS & Android,
-ausgelegt für das iPad im Querformat). Über das Hauptmenü wählt man ein Spiel
-aus; jedes Spiel hat eigene Level und speichert seinen Fortschritt lokal.
+ausgelegt für das iPad im Querformat). Jedes Kind meldet sich mit seinem
+Profil an und wählt dann im Hauptmenü ein Spiel; jedes Spiel hat eigene Level
+und speichert den Fortschritt lokal pro Profil.
 Die Sammlung wird nach und nach um weitere Spiele erweitert.
+
+## Spielerprofile
+
+- Beim Start erscheint „Wer spielt?“: jedes Kind hat ein Profil mit Name,
+  Tierbild und einem geheimen Muster (3×3 Punkte, mindestens 4 verbunden).
+- Ein Tipp aufs Profil fragt das Muster ab; danach öffnet sich das Hauptmenü
+  mit den Spielständen dieses Kindes. Oben links: „Spieler wechseln“.
+- Beim ersten Start legt ein Erwachsener ein **Eltern-Muster** fest. Nur damit
+  lassen sich Profile anlegen und löschen und vergessene Muster neu setzen
+  (Knopf „Eltern“ auf der Profilauswahl).
+- Der Profilname steht beim Nachspuren schon unter „Mein Name“.
+- Musik und Ton gelten für alle Profile. Spielstände aus der Zeit vor den
+  Profilen werden beim ersten Start gelöscht.
 
 ## Spiele
 
@@ -212,6 +226,7 @@ flutter test     # Logik- und Widget-Tests
 | `lib/zahlenjagd/` | Zahlenjagd |
 | `lib/rechentresor/` | Rechentresor |
 | `lib/blitzrechnen/` | Blitzrechnen |
+| `lib/profile/` | Spielerprofile, Mustercode, Eltern-Bereich, Spielstände pro Profil |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
 | `assets/` | Sounds, Musik, Bilder, Schrift |

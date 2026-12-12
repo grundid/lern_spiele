@@ -10,21 +10,26 @@ typedef SlideRecord = ({int moves, int seconds});
 /// Fortschritt im Schiebepuzzle: Rekorde im Zahlen-Modus, Sterne im
 /// Bilder-Modus und ob Zahlen beim Antippen vorgelesen werden.
 class SlideProgress extends ChangeNotifier {
-  SlideProgress._(this._prefs);
+  SlideProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  SlideProgress.inMemory() : _prefs = null;
+  SlideProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'schiebepuzzle_v1';
+  static const _baseKey = 'schiebepuzzle_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, SlideRecord> _records = {};
   final Map<int, int> _stars = {};
   bool _readAloud = true;
 
-  static Future<SlideProgress> load() async {
+  static Future<SlideProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = SlideProgress._(prefs);
+    final progress = SlideProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

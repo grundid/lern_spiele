@@ -7,19 +7,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Sterne pro Level der Wortsuche (ein geschafftes Level schaltet das
 /// nächste frei). Getrennt vom Fortschritt des 1×1-Spiels gespeichert.
 class WordProgress extends ChangeNotifier {
-  WordProgress._(this._prefs);
+  WordProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  WordProgress.inMemory() : _prefs = null;
+  WordProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'wordsearch_v1';
+  static const _baseKey = 'wordsearch_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
 
-  static Future<WordProgress> load() async {
+  static Future<WordProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = WordProgress._(prefs);
+    final progress = WordProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

@@ -7,21 +7,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Fortschritt beim Nachspuren: Sterne pro Level. Alle Level sind von
 /// Anfang an offen – jeder Buchstabe ist ein eigenes Lernziel.
 class TraceProgress extends ChangeNotifier {
-  TraceProgress._(this._prefs);
+  TraceProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  TraceProgress.inMemory() : _prefs = null;
+  TraceProgress.inMemory()
+      : _prefs = null,
+        _storageKey = _baseKey;
 
-  static const _storageKey = 'nachspuren_v1';
+  static const _baseKey = 'nachspuren_v1';
+
+  /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
+  final String _storageKey;
 
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
   int _penColor = 0;
   String? _name;
 
-  static Future<TraceProgress> load() async {
+  static Future<TraceProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = TraceProgress._(prefs);
+    final progress = TraceProgress._(prefs, '$prefix$_baseKey');
     progress._read();
     return progress;
   }

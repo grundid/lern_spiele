@@ -11,6 +11,9 @@ import '../buchstaben/letter_levels.dart';
 import '../buchstaben/letter_progress.dart';
 import '../logic/levels.dart';
 import '../nachspuren/trace_progress.dart';
+import '../profile/player_data.dart';
+import '../profile/profile_screens.dart';
+import '../profile/profile_store.dart';
 import '../nachspuren/trace_screen.dart';
 import '../logic/progress_store.dart';
 import '../rechentresor/safe_levels.dart';
@@ -69,32 +72,29 @@ class _GameEntry {
 class MainMenuScreen extends StatelessWidget {
   const MainMenuScreen({
     super.key,
-    required this.store,
-    required this.wordProgress,
-    required this.tierDokuProgress,
-    required this.labProgress,
-    required this.slideProgress,
-    required this.magnetProgress,
-    required this.letterProgress,
-    required this.traceProgress,
-    required this.huntProgress,
-    required this.safeProgress,
-    required this.blitzProgress,
+    required this.player,
     required this.sound,
+    this.profile,
   });
 
-  final ProgressStore store;
-  final WordProgress wordProgress;
-  final TierDokuProgress tierDokuProgress;
-  final LabProgress labProgress;
-  final SlideProgress slideProgress;
-  final MagnetProgress magnetProgress;
-  final LetterProgress letterProgress;
-  final TraceProgress traceProgress;
-  final HuntProgress huntProgress;
-  final SafeProgress safeProgress;
-  final BlitzProgress blitzProgress;
+  /// Die Spielstände des angemeldeten Spielers.
+  final PlayerData player;
   final SoundService sound;
+
+  /// Der angemeldete Spieler (für den Knopf „Spieler wechseln“).
+  final Profile? profile;
+
+  ProgressStore get store => player.store;
+  WordProgress get wordProgress => player.wordProgress;
+  TierDokuProgress get tierDokuProgress => player.tierDokuProgress;
+  LabProgress get labProgress => player.labProgress;
+  SlideProgress get slideProgress => player.slideProgress;
+  MagnetProgress get magnetProgress => player.magnetProgress;
+  LetterProgress get letterProgress => player.letterProgress;
+  TraceProgress get traceProgress => player.traceProgress;
+  HuntProgress get huntProgress => player.huntProgress;
+  SafeProgress get safeProgress => player.safeProgress;
+  BlitzProgress get blitzProgress => player.blitzProgress;
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -225,19 +225,7 @@ class MainMenuScreen extends StatelessWidget {
         ),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: Listenable.merge([
-              store,
-              wordProgress,
-              tierDokuProgress,
-              labProgress,
-              slideProgress,
-              magnetProgress,
-              letterProgress,
-              traceProgress,
-              huntProgress,
-              safeProgress,
-              blitzProgress,
-            ]),
+            listenable: player.listenable,
             builder: (context, _) => LayoutBuilder(
               builder: (context, constraints) =>
                   _buildLayout(context, constraints),
@@ -325,12 +313,72 @@ class MainMenuScreen extends StatelessWidget {
             ],
           ),
         ),
+        if (profile != null)
+          Positioned(
+            top: pad * 0.4,
+            left: pad * 0.4,
+            child: _SwitchPlayerButton(profile: profile!, unit: unit),
+          ),
         Positioned(
           top: pad * 0.4,
           right: pad * 0.4,
           child: AudioToggles(sound: sound, size: unit * 6),
         ),
       ],
+    );
+  }
+}
+
+/// Zeigt den angemeldeten Spieler; ein Tipp führt zurück zur Profilauswahl.
+class _SwitchPlayerButton extends StatelessWidget {
+  const _SwitchPlayerButton({required this.profile, required this.unit});
+
+  final Profile profile;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(unit * 5);
+    return Tooltip(
+      message: 'Spieler wechseln',
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => Navigator.of(context).pop(),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(unit, unit, unit * 2.5, unit),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AvatarCircle(avatar: profile.avatar, size: unit * 7),
+                SizedBox(width: unit * 1.5),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name,
+                      style: TextStyle(
+                        fontSize: unit * 3.4,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'Spieler wechseln',
+                      style: TextStyle(
+                        fontSize: unit * 2.4,
+                        color: Colors.white60,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
