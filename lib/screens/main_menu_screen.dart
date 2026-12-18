@@ -42,6 +42,10 @@ import '../wordsearch/word_search_art.dart';
 import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
+import '../putzbot/putzbot_levels.dart';
+import '../putzbot/putzbot_progress.dart';
+import '../putzbot/putzbot_screen.dart';
+import '../putzbot/putzbot_select.dart';
 import 'level_select_screen.dart';
 
 /// Ein Spiel im Hauptmenü. Neue Spiele werden in [MainMenuScreen._games]
@@ -95,6 +99,7 @@ class MainMenuScreen extends StatelessWidget {
   HuntProgress get huntProgress => player.huntProgress;
   SafeProgress get safeProgress => player.safeProgress;
   BlitzProgress get blitzProgress => player.blitzProgress;
+  PutzbotProgress get putzbotProgress => player.putzbotProgress;
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -208,6 +213,15 @@ class MainMenuScreen extends StatelessWidget {
         colors: const [Color(0xFFFFD54F), Color(0xFF4A148C)],
         progress: '${blitzProgress.totalStars} / ${blitzLevels.length * 3}',
         open: () => BlitzLevelScreen(progress: blitzProgress, sound: sound),
+      ),
+      _GameEntry(
+        title: 'Putzbot',
+        description: 'Programmiere den Roboter und räum den Park auf!',
+        art: const PutzbotArt(),
+        colors: const [Color(0xFF8FD3EE), Color(0xFF2E7D6B)],
+        progress: '${putzbotProgress.totalStars} / '
+            '${putzbotLevels.length * 3}',
+        open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
       ),
     ];
   }

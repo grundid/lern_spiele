@@ -21,7 +21,8 @@ void main() {
     expect(find.text('0 / 30'), findsNWidgets(3));
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
-    expect(find.text('0 / 60'), findsOneWidget);
+    // Dazu Putzbot mit 20 Leveln (Welt 1 und 2).
+    expect(find.text('0 / 60'), findsNWidgets(2));
     // Buchstabensuche und Nachspuren.
     expect(find.text('0 / 87'), findsNWidgets(2));
     // Rechentresor hat 9 Level.

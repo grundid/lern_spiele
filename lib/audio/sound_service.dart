@@ -57,6 +57,13 @@ class SoundService extends ChangeNotifier {
   bool _musicWanted = false;
   bool _musicPlaying = false;
   bool _speaking = false;
+
+  /// Wartet auf das Ende des laufenden [sayAndWait].
+  Completer<void>? _sayDone;
+
+  /// Gesprochen wurde noch nicht begonnen (ein Abbruch-Signal vom
+  /// vorigen Text darf das Warten nicht beenden).
+  bool _awaitingStart = false;
   double _musicLevel = 0;
   Timer? _fadeTimer;
 
@@ -115,6 +122,13 @@ class SoundService extends ChangeNotifier {
       await tts.awaitSpeakCompletion(false);
       // Musik absenken, solange die Stimme spricht.
       void speaking(bool value) {
+        if (value) {
+          _awaitingStart = false;
+        } else if (!_awaitingStart) {
+          final done = _sayDone;
+          _sayDone = null;
+          if (done != null && !done.isCompleted) done.complete();
+        }
         if (_speaking == value) return;
         _speaking = value;
         _syncMusic(fade: Duration(milliseconds: value ? 250 : 700));
@@ -235,4 +249,31 @@ class SoundService extends ChangeNotifier {
 
   /// Bricht das Vorlesen ab (z. B. beim Verlassen des Spiels).
   void stopSpeaking() => _tts?.stop();
+
+  /// Liest [text] vor und wartet, bis die Stimme fertig ist.
+  ///
+  /// Gibt false sofort zurück, wenn nicht vorgelesen wird (Ton aus oder
+  /// keine Stimme) – dann sollte der Aufrufer selbst Lesezeit lassen.
+  Future<bool> sayAndWait(String text) async {
+    final tts = _tts;
+    if (!enabled || _muted || tts == null) return false;
+    final previous = _sayDone;
+    if (previous != null && !previous.isCompleted) previous.complete();
+    final done = Completer<void>();
+    _sayDone = done;
+    _awaitingStart = true;
+    await tts.stop();
+    await tts.speak(text);
+    // Falls kein Ende gemeldet wird: nach großzügig geschätzter Zeit
+    // weitermachen.
+    await done.future.timeout(
+      readingTime(text) * 2 + const Duration(seconds: 3),
+      onTimeout: () {},
+    );
+    return true;
+  }
+
+  /// Ungefähr so lange dauert es, [text] (vor) zu lesen.
+  static Duration readingTime(String text) =>
+      Duration(milliseconds: 1200 + text.length * 75);
 }
