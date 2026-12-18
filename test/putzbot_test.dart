@@ -295,15 +295,19 @@ void main() {
   });
 
   test('Sterne: kurz wie die Musterlösung = 3', () {
-    final program = putzbotWorlds[1].levels.first; // 6 Befehle
-    expect(program.starsFor(6), 3);
-    expect(program.starsFor(8), 2);
-    expect(program.starsFor(9), 1);
+    final program = putzbotWorlds[1].levels.first; // 4 Befehle
+    expect(program.starsFor(4), 3);
+    expect(program.starsFor(6), 2);
+    expect(program.starsFor(7), 1);
     final remote = putzbotWorlds[0].levels.first; // 4 Knöpfe
     expect(remote.starsFor(4), 3);
     expect(remote.starsFor(8), 2);
     expect(remote.starsFor(9), 1);
     expect(putzbotWorlds[0].levels, hasLength(15));
+    expect(putzbotWorlds[1].levels, hasLength(30));
+    // Welt 2 beginnt mit den Feldern aus Welt 1.
+    expect(putzbotWorlds[1].levels[11].board,
+        same(putzbotWorlds[0].levels[11].board));
   });
 
   test('Fortschritt: Level und Welten werden der Reihe nach frei', () {
@@ -377,7 +381,7 @@ void main() {
     expect(find.text('Park sauber!'), findsOneWidget);
     // Ein Befehl mehr als nötig: zwei Sterne.
     expect(progress.starsFor(level), 2);
-    expect(find.text('Schaffst du es auch mit 6?'), findsOneWidget);
+    expect(find.text('Schaffst du es auch mit ${level.par}?'), findsOneWidget);
 
     await tester.tap(find.text('Nächstes Level'));
     // Die Animationen laufen weiter, deshalb nicht pumpAndSettle.
@@ -427,6 +431,50 @@ void main() {
       ),
     ));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Lange Programme (24 Plätze) passen quer und hochkant',
+      (tester) async {
+    final level = putzbotWorlds[1].levels.last;
+    expect(level.capacity, 24);
+    for (final (size, ratio) in [
+      (const Size(2360, 1640), 2.0),
+      (const Size(1640, 2360), 2.0),
+      (const Size(1206, 2622), 3.0),
+      (const Size(2622, 1206), 3.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await tester.pumpWidget(_game(level));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(
+          find.descendant(
+              of: find.byType(ProgramPanel), matching: find.byType(Container)),
+          findsWidgets);
+    }
+    tester.view.reset();
+  });
+
+  testWidgets('Level-Auswahl mit 30 Leveln (Welt 2) ohne Überlauf',
+      (tester) async {
+    for (final (size, ratio) in [
+      (const Size(2360, 1640), 2.0),
+      (const Size(1206, 2622), 3.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await tester.pumpWidget(MaterialApp(
+        home: PutzbotLevelScreen(
+          world: putzbotWorlds[1],
+          progress: PutzbotProgress.inMemory(),
+          sound: SoundService.disabled(),
+        ),
+      ));
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(find.text('2.1'), findsOneWidget);
+    }
+    tester.view.reset();
   });
 }
 

@@ -207,7 +207,7 @@ class _PutzbotGameScreenState extends State<PutzbotGameScreen>
     while (_queue.isNotEmpty) {
       if (id != _runId || !mounted) return;
       setState(() => _active = index);
-      await _stage.perform(_queue.first);
+      await _perform(_queue.first);
       if (id != _runId || !mounted) return;
       _queue.removeAt(0);
       index++;
@@ -225,6 +225,16 @@ class _PutzbotGameScreenState extends State<PutzbotGameScreen>
       _running = false;
       _active = null;
     });
+  }
+
+  /// Einen Befehl ausführen, mit Geräusch beim Saugen.
+  Future<void> _perform(BotCommand c) {
+    if (c == BotCommand.suck) {
+      final pose = _stage.world.pose;
+      final full = _stage.world.trash.containsKey((pose.x, pose.y));
+      widget.sound.play(full ? Sfx.suck : Sfx.suckEmpty);
+    }
+    return _stage.perform(c);
   }
 
   /// Level geschafft: jubeln, Sterne speichern und anzeigen.
@@ -296,7 +306,7 @@ class _PutzbotGameScreenState extends State<PutzbotGameScreen>
     for (var i = 0; i < _program.length; i++) {
       if (id != _runId || !mounted) return;
       setState(() => _active = i);
-      await _stage.perform(_program[i]);
+      await _perform(_program[i]);
       await Future<void>.delayed(const Duration(milliseconds: 90));
     }
     if (id != _runId || !mounted) return;
@@ -418,6 +428,12 @@ class _PutzbotGameScreenState extends State<PutzbotGameScreen>
       slotSize: slotSize,
       activeIndex: active == null ? null : active - skip,
     );
+  }
+
+  /// Höhe des Programmfelds in Platz-Größen (Titel, Ränder, Reihen).
+  double get _panelRows {
+    final rows = (_capacity / 4).ceil();
+    return 0.84 + 1.14 * rows;
   }
 
   VoidCallback? get _clear =>
@@ -644,7 +660,7 @@ class _PutzbotGameScreenState extends State<PutzbotGameScreen>
                 ],
               ),
               SizedBox(height: unit * 4),
-              _programPanel(unit * 9.5),
+              _programPanel(min(unit * 9.5, unit * 58 / _panelRows)),
               SizedBox(height: unit * 3),
               if (!_remote)
                 TextButton.icon(
@@ -668,7 +684,12 @@ class _PutzbotGameScreenState extends State<PutzbotGameScreen>
     // füllt den Rest der Breite.
     final paletteSize = unit * 14;
     final paletteWidth = paletteSize * 2.22;
-    final slotSize = (w - 2 * pad - paletteWidth - pad - 2) / 4.92;
+    // Breite für vier Plätze pro Reihe, bei langen Programmen höchstens
+    // ein gutes Drittel der Höhe.
+    final slotSize = min(
+      (w - 2 * pad - paletteWidth - pad - 2) / 4.92,
+      h * 0.36 / _panelRows,
+    );
 
     return Padding(
       padding: EdgeInsets.all(pad),

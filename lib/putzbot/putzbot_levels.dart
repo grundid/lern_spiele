@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import 'bot_model.dart';
@@ -336,75 +338,273 @@ final _world1 = [
 // Welt 2 – Erste Programme
 // ---------------------------------------------------------------------------
 
+/// Programmplätze: etwas Luft über der kürzesten Lösung, in ganzen Reihen
+/// zu vier Plätzen.
+int _capacityFor(int par) => max(8, ((par + 3) / 4).ceil() * 4);
+
+/// Was Putzbot zu den bekannten Feldern aus Welt 1 sagt, wenn sie jetzt
+/// vorher geplant werden.
+const _replayTutor = [
+  [
+    'Jetzt wird es spannend: Ab jetzt planst du vorher!',
+    'Tippe die Befehle der Reihe nach in mein Programm. Dann drück auf '
+        'Start, und ich fahre alles ab.',
+    'Falsch getippt? Tippe einen Befehl im Programm an, dann ist er weg.',
+  ],
+  [
+    'Kennst du dieses Feld noch? Diesmal planst du den ganzen Weg vorher.',
+  ],
+  [
+    'Zähl die Felder genau. Jedes „Vor“ ist ein Feld.',
+  ],
+  [
+    'Wo muss ich mich drehen? Stell dir vor, du fährst den Weg selbst.',
+  ],
+  [
+    'Achtung: Ich schaue zu dir. Mein Rechts ist auf deiner linken Seite.',
+  ],
+  [
+    'Zwei Ecken! Fahr den Weg erst mit dem Finger ab, dann tippe die '
+        'Befehle.',
+  ],
+  [
+    'Ich drehe dir den Rücken zu. Dann ist mein Links auch dein Links.',
+  ],
+  [
+    'Ich schaue zu dir. Wohin geht mein Links?',
+  ],
+  [
+    'Zweimal links. Schau nach jedem Befehl, wohin ich gerade schaue.',
+  ],
+  [
+    'Eine Schlange! Links und rechts wechseln sich ab.',
+  ],
+  [
+    'Ein großer Platz. Plane den kürzesten Weg zu allen drei Sachen.',
+  ],
+  [
+    'Im Garten sind Löcher. Plane deinen Weg drumherum.',
+  ],
+  [
+    'Stufen! Hoch komme ich nur mit „Hüpfen“.',
+  ],
+  [
+    'Erst hoch, dann runter. Auch runter geht es mit „Hüpfen“.',
+  ],
+  [
+    'Der Hügel-Park! Hier brauchst du alles, was du kannst.',
+  ],
+];
+
+/// Ein neues Programm-Level in Welt 2.
+PutzLevel _program(
+  int number,
+  String title, {
+  required List<String> heights,
+  required List<String> trash,
+  required String solution,
+  required List<String> tutor,
+  int x = 0,
+  int y = 0,
+  BotDir dir = BotDir.se,
+  bool jump = false,
+}) {
+  final cmds = _p(solution);
+  return PutzLevel(
+    world: 2,
+    number: number,
+    title: title,
+    commands: jump ? _withJump : PutzLevel._basic,
+    capacity: _capacityFor(cmds.length),
+    board: BotBoard.parse(
+      heights: heights,
+      trash: trash,
+      startX: x,
+      startY: y,
+      startDir: dir,
+    ),
+    solution: cmds,
+    tutor: tutor,
+  );
+}
+
 final _world2 = [
-  PutzLevel(
-    world: 2,
-    number: 1,
-    title: 'Erstes Programm',
-    capacity: 8,
-    board: BotBoard.parse(heights: ['11111'], trash: ['..c.p']),
-    solution: const [_f, _f, _s, _f, _f, _s],
-    tutor: const [
-      'Jetzt wird es spannend: Ab jetzt planst du vorher!',
-      'Tippe die Befehle der Reihe nach in mein Programm. Dann drück auf '
-          'Start, und ich fahre alles ab.',
-      'Falsch getippt? Tippe einen Befehl im Programm an, dann ist er weg.',
+  // 1–15: die Felder aus Welt 1, jetzt mit Programm.
+  for (final (i, l) in _world1.indexed)
+    PutzLevel(
+      world: 2,
+      number: i + 1,
+      title: l.title,
+      board: l.board,
+      solution: l.solution,
+      commands: l.commands,
+      capacity: _capacityFor(l.par),
+      tutor: _replayTutor[i],
+    ),
+  // 16–30: neue Felder, immer schwieriger.
+  _program(
+    16,
+    'Abwärts',
+    heights: ['311', '..1', '..1'],
+    trash: ['.p.', '...', '..c'],
+    jump: true,
+    solution: 'JSFRFFS',
+    tutor: [
+      'Ab jetzt kommen neue Felder!',
+      'Ich stehe ganz oben. Runter komme ich mit „Hüpfen“.',
     ],
   ),
-  PutzLevel(
-    world: 2,
-    number: 2,
-    title: 'Zickzack',
-    board: BotBoard.parse(
-      heights: ['11.', '.11', '..1'],
-      trash: ['...', '.p.', '..b'],
-    ),
-    solution: const [_f, _r, _f, _s, _l, _f, _r, _f, _s],
-    tutor: const [
+  _program(
+    17,
+    'Zickzack',
+    heights: ['11.', '.11', '..1'],
+    trash: ['...', '.p.', '..b'],
+    solution: 'FRFLSFRFS',
+    tutor: [
       'Zickzack! Überleg dir genau, wann ich mich drehen muss.',
-      'Tipp: Fahr den Weg erst mit dem Finger ab.',
     ],
   ),
-  PutzLevel(
-    world: 2,
-    number: 3,
-    title: 'Treppe',
-    capacity: 8,
-    commands: _withJump,
-    board: BotBoard.parse(heights: ['1234'], trash: ['.c.f']),
-    solution: const [_j, _s, _j, _j, _s],
-    tutor: const [
-      'Eine Treppe! Wie oft muss ich hüpfen, bis ich oben bin?',
+  _program(
+    18,
+    'Auf und ab',
+    heights: ['1212121'],
+    trash: ['.c.p..b'],
+    jump: true,
+    solution: 'JSJJSJJJS',
+    tutor: [
+      'Hoch, runter, hoch, runter! Wie oft muss ich hüpfen?',
     ],
   ),
-  PutzLevel(
-    world: 2,
-    number: 4,
-    title: 'Abwärts',
-    commands: _withJump,
-    board: BotBoard.parse(
-      heights: ['311', '..1', '..1'],
-      trash: ['.p.', '...', '..c'],
-    ),
-    solution: const [_j, _s, _f, _r, _f, _f, _s],
-    tutor: const [
-      'Ich stehe ganz oben. Runter komme ich auch mit „Hüpfen“.',
+  _program(
+    19,
+    'Kehrtwende',
+    heights: ['11111'],
+    trash: ['c...p'],
+    x: 2,
+    solution: 'FFSLLFFFFS',
+    tutor: [
+      'Müll an beiden Enden!',
+      'Wenn ich mich zweimal drehe, schaue ich in die andere Richtung.',
     ],
   ),
-  PutzLevel(
-    world: 2,
-    number: 5,
-    title: 'Der Park',
-    capacity: 14,
-    commands: _withJump,
-    board: BotBoard.parse(
-      heights: ['1122', '1.12', '1111'],
-      trash: ['..p.', '...b', '.c..'],
-    ),
-    solution: const [_f, _j, _s, _f, _r, _f, _s, _j, _r, _f, _f, _s],
-    tutor: const [
-      'Jetzt der ganze Park! Hier musst du fahren, hüpfen und drehen.',
+  _program(
+    20,
+    'Rundweg',
+    heights: ['111', '1.1', '111'],
+    trash: ['..c', '...', 'p.b'],
+    solution: 'FFRSFFRSFFS',
+    tutor: [
+      'Einmal im Kreis um das Loch herum.',
+    ],
+  ),
+  _program(
+    21,
+    'Der Park',
+    heights: ['1122', '1.12', '1111'],
+    trash: ['..p.', '...b', '.c..'],
+    jump: true,
+    solution: 'FJSFRFSJRFFS',
+    tutor: [
+      'Hier musst du fahren, hüpfen und drehen.',
       'Nimm dir Zeit und plane Schritt für Schritt.',
+    ],
+  ),
+  _program(
+    22,
+    'Berg',
+    heights: ['121', '232', '121'],
+    trash: ['c.p', '.b.', 'f..'],
+    jump: true,
+    solution: 'SJJRSJRJSJLJS',
+    tutor: [
+      'Ein Berg! Ganz oben liegt auch etwas.',
+      'Tipp: Gleich am Anfang liegt schon Müll unter mir.',
+    ],
+  ),
+  _program(
+    23,
+    'Turm',
+    heights: ['1111', '1234', '1111'],
+    trash: ['....', '...c', 'b..p'],
+    jump: true,
+    solution: 'FRJLJJRSJRSFFFS',
+    tutor: [
+      'Auf dem Turm liegt eine Dose. Wie komme ich hinauf?',
+    ],
+  ),
+  _program(
+    24,
+    'Hochplateau',
+    heights: ['11111', '12221', '12221', '11111'],
+    trash: ['.....', '..c..', '...p.', 'b....'],
+    jump: true,
+    solution: 'FFRJLSFRFSJRFFFS',
+    tutor: [
+      'In der Mitte ist eine Ebene weiter oben.',
+    ],
+  ),
+  _program(
+    25,
+    'Zwei Hügel',
+    heights: ['1211121', '1.....1', '1111111'],
+    trash: ['.c...p.', '.......', '...b...'],
+    jump: true,
+    solution: 'JSJFFJSJRFFRFFFS',
+    tutor: [
+      'Zwei Hügel und ein langer Rückweg.',
+    ],
+  ),
+  _program(
+    26,
+    'Sackgasse',
+    heights: ['1111', '1..1', '1..1'],
+    trash: ['...p', 'c...', '...b'],
+    x: 1,
+    solution: 'FFRFFLLSFFLSFFFLFS',
+    tutor: [
+      'Achtung, Sackgassen! Manchmal muss ich umdrehen.',
+    ],
+  ),
+  _program(
+    27,
+    'Gartenweg',
+    heights: ['1111111', '1.1.1.1', '1111111'],
+    trash: ['...c...', '.......', 'b.....p'],
+    solution: 'FFFSFFFRFFRSFFFFFFS',
+    tutor: [
+      'Ein langer Gartenweg mit vielen Beeten.',
+    ],
+  ),
+  _program(
+    28,
+    'Spirale',
+    heights: ['11111', '....1', '111.1', '1...1', '11111'],
+    trash: ['....c', '.....', 'p....', '.....', '..b..'],
+    solution: 'FFFFRSFFFFRFFSFFRFFS',
+    tutor: [
+      'Eine Spirale! Immer rundherum bis zur Mitte.',
+    ],
+  ),
+  _program(
+    29,
+    'Labyrinth',
+    heights: ['1111', '...1', '1111', '1...', '1111'],
+    trash: ['..c.', '....', 'p...', '....', '...b'],
+    solution: 'FFSFRFFRFFFLSFFLFFFS',
+    tutor: [
+      'Ein Labyrinth! Folge dem Weg und vergiss keinen Müll.',
+    ],
+  ),
+  _program(
+    30,
+    'Meisterstück',
+    heights: ['1122211', '1.....1', '1112111'],
+    trash: ['...c...', '.......', 'b..p..f'],
+    jump: true,
+    solution: 'FJFSFJFRFFRSFFJSJFFS',
+    tutor: [
+      'Das Meisterstück von Welt 2!',
+      'Wenn du das schaffst, bist du ein echter Programmierer.',
     ],
   ),
 ];

@@ -181,6 +181,71 @@ def unlock():
     )
 
 
+def _vacuum(seconds, on, off, volume, seed):
+    """Staubsauger: Motor läuft hoch, brummt mit Luftrauschen, läuft aus."""
+    rng = random.Random(seed)
+    out = []
+    lp = 0.0
+    lp2 = 0.0
+    phase = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        if t < on:
+            run = 0.0
+        elif t < on + 0.2:
+            run = (t - on) / 0.2
+        elif t < off:
+            run = 1.0
+        else:
+            run = max(0.0, 1 - (t - off) / 0.25)
+        # Motor: Drehzahl folgt dem Hochlaufen, leicht schwankend.
+        freq = 70 + 110 * run + 4 * math.sin(2 * math.pi * 7 * t)
+        phase += 2 * math.pi * freq / RATE
+        motor = (
+            math.sin(phase)
+            + 0.5 * math.sin(2 * phase)
+            + 0.25 * math.sin(3 * phase)
+        ) / 1.75
+        # Luft: Rauschen, umso heller, je schneller der Motor läuft.
+        cutoff = 0.02 + 0.18 * run
+        lp += cutoff * (rng.uniform(-1, 1) - lp)
+        lp2 += cutoff * (lp - lp2)
+        env = run ** 1.3
+        out.append(volume * env * (0.35 * motor + 2.2 * lp2))
+    return out
+
+
+def _slurp(volume=0.5):
+    """Kurzes „Schlupp“: ein Teil verschwindet im Rohr."""
+    out = []
+    seconds = 0.14
+    phase = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        x = t / seconds
+        freq = 260 + 900 * x * x
+        phase += 2 * math.pi * freq / RATE
+        env = min(1.0, t / 0.008) * (1 - x) ** 2
+        out.append(volume * env * math.sin(phase))
+    return out
+
+
+def suck():
+    # Passt zur 1,3-Sekunden-Animation: Rohr ausfahren, drei Teile einsaugen
+    # (fertig bei etwa 0,50 s, 0,82 s und 1,14 s), Rohr einziehen.
+    return mix(
+        (0.0, _vacuum(1.3, 0.06, 1.05, 0.6, 21)),
+        (0.40, _slurp(0.45)),
+        (0.72, _slurp(0.5)),
+        (1.03, _slurp(0.55)),
+    )
+
+
+def suck_empty():
+    # Kurz anlaufen, nichts zu saugen, wieder aus – leiser und tiefer.
+    return _vacuum(1.0, 0.08, 0.55, 0.4, 23)
+
+
 if __name__ == "__main__":
     write("correct.wav", correct())
     write("wrong.wav", wrong())
@@ -191,4 +256,6 @@ if __name__ == "__main__":
     write("pour.wav", pour())
     write("tick.wav", tick())
     write("unlock.wav", unlock())
+    write("suck.wav", suck())
+    write("suck_empty.wav", suck_empty())
     print("Sounds erzeugt in", os.path.normpath(OUT))

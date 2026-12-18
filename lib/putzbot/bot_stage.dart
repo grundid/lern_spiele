@@ -264,7 +264,7 @@ class BotStageController extends ChangeNotifier {
         StepKind.bump => 0.7,
         StepKind.hop => 0.6,
         StepKind.turn => 0.6,
-        StepKind.suck => 2.0,
+        StepKind.suck => 1.3,
         StepKind.suckEmpty => 1.0,
       };
 

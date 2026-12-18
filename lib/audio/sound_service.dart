@@ -17,7 +17,9 @@ enum Sfx {
   pour('pour.wav', 0.7),
   tick('tick.wav', 0.6),
   unlock('unlock.wav', 0.9),
-  levelDone('level_done.wav', 0.9);
+  levelDone('level_done.wav', 0.9),
+  suck('suck.wav', 0.8),
+  suckEmpty('suck_empty.wav', 0.7);
 
   const Sfx(this.file, this.volume);
   final String file;
