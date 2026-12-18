@@ -79,6 +79,7 @@ class MainMenuScreen extends StatelessWidget {
     required this.player,
     required this.sound,
     this.profile,
+    this.profiles,
   });
 
   /// Die Spielstände des angemeldeten Spielers.
@@ -87,6 +88,9 @@ class MainMenuScreen extends StatelessWidget {
 
   /// Der angemeldete Spieler (für den Knopf „Spieler wechseln“).
   final Profile? profile;
+
+  /// Die Profile, damit der Spieler sein Tier ändern kann.
+  final ProfileStore? profiles;
 
   ProgressStore get store => player.store;
   WordProgress get wordProgress => player.wordProgress;
@@ -331,7 +335,17 @@ class MainMenuScreen extends StatelessWidget {
           Positioned(
             top: pad * 0.4,
             left: pad * 0.4,
-            child: _SwitchPlayerButton(profile: profile!, unit: unit),
+            child: profiles == null
+                ? _SwitchPlayerButton(profile: profile!, unit: unit)
+                : ListenableBuilder(
+                    listenable: profiles!,
+                    builder: (context, _) => _SwitchPlayerButton(
+                      profile: profiles!.byId(profile!.id) ?? profile!,
+                      unit: unit,
+                      onChangeAvatar: (p) =>
+                          changeAvatar(context, profiles!, p),
+                    ),
+                  ),
           ),
         Positioned(
           top: pad * 0.4,
@@ -345,10 +359,17 @@ class MainMenuScreen extends StatelessWidget {
 
 /// Zeigt den angemeldeten Spieler; ein Tipp führt zurück zur Profilauswahl.
 class _SwitchPlayerButton extends StatelessWidget {
-  const _SwitchPlayerButton({required this.profile, required this.unit});
+  const _SwitchPlayerButton({
+    required this.profile,
+    required this.unit,
+    this.onChangeAvatar,
+  });
 
   final Profile profile;
   final double unit;
+
+  /// Tipp auf das Tier: anderes Tier wählen.
+  final ValueChanged<Profile>? onChangeAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -366,7 +387,44 @@ class _SwitchPlayerButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AvatarCircle(avatar: profile.avatar, size: unit * 7),
+                if (onChangeAvatar == null)
+                  AvatarCircle(avatar: profile.avatar, size: unit * 7)
+                else
+                  Tooltip(
+                    message: 'Tier ändern',
+                    child: GestureDetector(
+                      onTap: () => onChangeAvatar!(profile),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          AvatarCircle(avatar: profile.avatar, size: unit * 7),
+                          Positioned(
+                            right: -unit * 0.6,
+                            bottom: -unit * 0.6,
+                            child: Container(
+                              width: unit * 3.4,
+                              height: unit * 3.4,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x44000000),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                Icons.edit_rounded,
+                                size: unit * 2.2,
+                                color: const Color(0xFF3F51B5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 SizedBox(width: unit * 1.5),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

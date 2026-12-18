@@ -30,10 +30,10 @@ class Profile {
 
   String get prefix => 'p${id}_';
 
-  Profile copyWith({List<int>? pattern}) => Profile(
+  Profile copyWith({List<int>? pattern, String? avatar}) => Profile(
         id: id,
         name: name,
-        avatar: avatar,
+        avatar: avatar ?? this.avatar,
         pattern: pattern ?? this.pattern,
       );
 
@@ -116,6 +116,21 @@ class ProfileStore extends ChangeNotifier {
     if (i < 0) return;
     _profiles[i] = _profiles[i].copyWith(pattern: List.of(pattern));
     _save();
+  }
+
+  void setAvatar(int id, String avatar) {
+    final i = _profiles.indexWhere((p) => p.id == id);
+    if (i < 0 || _profiles[i].avatar == avatar) return;
+    _profiles[i] = _profiles[i].copyWith(avatar: avatar);
+    _save();
+  }
+
+  /// Das aktuelle Profil mit dieser [id] (null, wenn es gelöscht wurde).
+  Profile? byId(int id) {
+    for (final p in _profiles) {
+      if (p.id == id) return p;
+    }
+    return null;
   }
 
   /// Löscht das Profil mitsamt seinen Spielständen.

@@ -310,6 +310,7 @@ class ProfileSelectScreen extends StatelessWidget {
         player: player,
         sound: sound,
         profile: profile,
+        profiles: profiles,
       ),
     ));
   }
@@ -651,31 +652,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     ),
                   ),
                   SizedBox(height: unit * 2),
-                  SizedBox(
-                    width: unit * (4 * 15.6 + 3 * 3),
-                    child: Wrap(
-                      spacing: unit * 3,
-                      runSpacing: unit * 3,
-                      children: [
-                        for (final a in profileAvatars)
-                          GestureDetector(
-                            onTap: () => setState(() => _avatar = a),
-                            child: Container(
-                              padding: EdgeInsets.all(unit * 0.8),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: a == _avatar
-                                      ? Colors.white
-                                      : Colors.transparent,
-                                  width: unit * 0.8,
-                                ),
-                              ),
-                              child: AvatarCircle(avatar: a, size: unit * 12.4),
-                            ),
-                          ),
-                      ],
-                    ),
+                  AvatarGrid(
+                    unit: unit,
+                    selected: _avatar,
+                    onSelect: (a) => setState(() => _avatar = a),
                   ),
                 ],
               ),
@@ -685,6 +665,150 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       ),
     );
   }
+}
+
+/// Alle Tiere zum Auswählen, das gewählte mit weißem Ring.
+class AvatarGrid extends StatelessWidget {
+  const AvatarGrid({
+    super.key,
+    required this.unit,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final double unit;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: unit * (4 * 15.6 + 3 * 3),
+      child: Wrap(
+        spacing: unit * 3,
+        runSpacing: unit * 3,
+        children: [
+          for (final a in profileAvatars)
+            GestureDetector(
+              onTap: () => onSelect(a),
+              child: Container(
+                padding: EdgeInsets.all(unit * 0.8),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: a == selected ? Colors.white : Colors.transparent,
+                    width: unit * 0.8,
+                  ),
+                ),
+                child: AvatarCircle(avatar: a, size: unit * 12.4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ein anderes Tier für ein bestehendes Profil wählen. Liefert das Tier
+/// oder null (zurück ohne Änderung).
+class AvatarPickScreen extends StatefulWidget {
+  const AvatarPickScreen({super.key, required this.profile});
+
+  final Profile profile;
+
+  @override
+  State<AvatarPickScreen> createState() => _AvatarPickScreenState();
+}
+
+class _AvatarPickScreenState extends State<AvatarPickScreen> {
+  late String _avatar = widget.profile.avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    return _frame(
+      context,
+      builder: (unit) => Padding(
+        padding: EdgeInsets.fromLTRB(unit * 10, unit * 3, unit * 10, unit * 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Text(
+                        widget.profile.name,
+                        style: TextStyle(
+                          fontSize: unit * 7,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                      SizedBox(height: unit * 3),
+                      AvatarCircle(avatar: _avatar, size: unit * 22),
+                      SizedBox(height: unit * 5),
+                      FilledButton.icon(
+                        onPressed: () => Navigator.of(context).pop(_avatar),
+                        icon: Icon(Icons.check_rounded, size: unit * 5),
+                        label: Text(
+                          'Fertig',
+                          style: TextStyle(
+                            fontSize: unit * 3.6,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: unit * 5,
+                            vertical: unit * 2.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: unit * 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Wähle dein Tier',
+                    style: TextStyle(
+                      fontSize: unit * 4,
+                      fontWeight: FontWeight.bold,
+                      color: _hintColor,
+                    ),
+                  ),
+                  SizedBox(height: unit * 2),
+                  AvatarGrid(
+                    unit: unit,
+                    selected: _avatar,
+                    onSelect: (a) => setState(() => _avatar = a),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lässt ein anderes Tier für [profile] wählen und speichert es.
+Future<void> changeAvatar(
+  BuildContext context,
+  ProfileStore profiles,
+  Profile profile,
+) async {
+  final avatar = await Navigator.of(context).push<String>(
+    MaterialPageRoute(builder: (_) => AvatarPickScreen(profile: profile)),
+  );
+  if (avatar != null) profiles.setAvatar(profile.id, avatar);
 }
 
 // ===================================================================
@@ -818,6 +942,13 @@ class ParentScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    changeAvatar(context, profiles, p),
+                                icon: Icon(Icons.pets_rounded, size: unit * 4),
+                                label: Text('Tier', style: buttonStyle),
+                              ),
+                              SizedBox(width: unit * 2),
                               OutlinedButton.icon(
                                 onPressed: () => _newPattern(context, p),
                                 icon:

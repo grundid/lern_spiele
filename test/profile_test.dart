@@ -84,6 +84,15 @@ void main() {
     expect(dataB.traceProgress.name, 'Ben');
   });
 
+  test('Tier eines Profils ändern', () {
+    final store = ProfileStore.inMemory();
+    final mia = store.addProfile(name: 'Mia', avatar: '🦊', pattern: z);
+    store.setAvatar(mia.id, '🐢');
+    expect(store.byId(mia.id)!.avatar, '🐢');
+    expect(store.byId(mia.id)!.pattern, z);
+    expect(store.byId(99), isNull);
+  });
+
   testWidgets('Eltern-Muster, Profil anlegen und anmelden', (tester) async {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
@@ -137,6 +146,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Wähle ein Spiel!'), findsOneWidget);
+
+    // Das Kind wählt selbst ein anderes Tier.
+    await tester.tap(find.byTooltip('Tier ändern'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wähle dein Tier'), findsOneWidget);
+    await tester.tap(find.text('🐲'));
+    await tester.pump();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+    expect(profiles.profiles.single.avatar, '🐲');
+    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
+    expect(find.text('🐲'), findsOneWidget);
 
     // Spieler wechseln führt zurück zur Auswahl.
     await tester.tap(find.byTooltip('Spieler wechseln'));
