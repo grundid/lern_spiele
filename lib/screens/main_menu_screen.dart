@@ -51,18 +51,37 @@ import '../putzbot/putzbot_screen.dart';
 import '../putzbot/putzbot_select.dart';
 import 'level_select_screen.dart';
 
+/// Die Gruppen im Hauptmenü, in dieser Reihenfolge.
+enum _Category {
+  math('Rechnen', Icons.calculate_rounded,
+      [Color(0xFFFB8C00), Color(0xFF8E2A5B)]),
+  letters('Buchstaben & Wörter', Icons.abc_rounded,
+      [Color(0xFF00ACC1), Color(0xFF1E3A6E)]),
+  puzzles('Knobeln', Icons.extension_rounded,
+      [Color(0xFF7CB342), Color(0xFF1E5A4C)]);
+
+  const _Category(this.label, this.icon, this.colors);
+
+  final String label;
+  final IconData icon;
+  final List<Color> colors;
+}
+
 /// Ein Spiel im Hauptmenü. Neue Spiele werden in [MainMenuScreen._games]
 /// eingetragen.
 class _GameEntry {
   const _GameEntry({
+    required this.category,
     required this.title,
     required this.description,
     required this.art,
     required this.colors,
     required this.open,
-    this.progress,
+    required this.stars,
+    required this.maxStars,
   });
 
+  final _Category category;
   final String title;
   final String description;
 
@@ -71,11 +90,12 @@ class _GameEntry {
   final List<Color> colors;
   final Widget Function() open;
 
-  /// Fortschritt, z. B. „★ 4 / 30“ (optional).
-  final String? progress;
+  /// Gesammelte und mögliche Sterne.
+  final int stars;
+  final int maxStars;
 }
 
-/// Startbildschirm: Auswahl des Spiels.
+/// Startbildschirm: Auswahl der Kategorie, danach des Spiels.
 class MainMenuScreen extends StatelessWidget {
   const MainMenuScreen({
     super.key,
@@ -113,72 +133,74 @@ class MainMenuScreen extends StatelessWidget {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
     return [
       _GameEntry(
+        category: _Category.math,
         title: 'Sternenflug',
         description: 'Fliege durch den Ring mit der richtigen Lösung!',
         art: Image.asset('assets/images/sternenflug.png', fit: BoxFit.cover),
         colors: const [Color(0xFFE8833A), Color(0xFF6A3FA0)],
-        progress: '$stars / ${levels.length * 3}',
+        stars: stars,
+        maxStars: levels.length * 3,
         open: () => LevelSelectScreen(store: store, sound: sound),
       ),
       _GameEntry(
-        title: 'Wortsuche',
-        description: 'Finde die versteckten Wörter im Buchstabenfeld!',
-        art: const WordSearchArt(),
-        colors: const [Color(0xFF26A69A), Color(0xFF1E3A6E)],
-        progress: '${wordProgress.totalStars} / ${wordLevels.length * 3}',
-        open: () => WordLevelScreen(progress: wordProgress, sound: sound),
+        category: _Category.math,
+        title: 'Blitzrechnen',
+        description: 'Das Einmaleins im Schnelldurchlauf – auf Zeit!',
+        art: const BlitzArt(),
+        colors: const [Color(0xFFFFD54F), Color(0xFF4A148C)],
+        stars: blitzProgress.totalStars,
+        maxStars: blitzLevels.length * 3,
+        open: () => BlitzLevelScreen(progress: blitzProgress, sound: sound),
       ),
       _GameEntry(
-        title: 'TierDoku',
-        description: 'Ein Tier pro Zeile, Spalte und Farbe!',
-        art: const TierDokuArt(),
-        colors: const [Color(0xFF66BB6A), Color(0xFF1E5A3C)],
-        progress:
-            '${tierDokuProgress.totalStars} / ${tierDokuLevels.length * 3}',
-        open: () =>
-            AnimalSelectScreen(progress: tierDokuProgress, sound: sound),
-      ),
-      _GameEntry(
-        title: 'Farbenlabor',
-        description: 'Gieße die Farben, bis jedes Glas nur eine hat!',
-        art: const LabArt(),
-        colors: const [Color(0xFF7E57C2), Color(0xFF2A1B5E)],
-        progress: '${labProgress.totalStars} / ${labLevels.length * 3}',
-        open: () => LabLevelScreen(progress: labProgress, sound: sound),
-      ),
-      _GameEntry(
-        title: 'Schiebepuzzle',
-        description: 'Zahlen ordnen oder Bilder aus Deutschland legen!',
-        art: const SlideNumberArt(),
-        colors: const [Color(0xFF29B6F6), Color(0xFF1A3D7C)],
-        progress: pictureLevels.isEmpty
-            ? null
-            : '${slideProgress.totalStars} / ${pictureLevels.length * 3}',
-        open: () => SlideModeScreen(progress: slideProgress, sound: sound),
-      ),
-      _GameEntry(
+        category: _Category.math,
         title: 'Mengenmagnet',
         description: 'Führe zwei Mengen zur richtigen Summe zusammen!',
         art: const MagnetArt(),
         colors: const [Color(0xFFEC407A), Color(0xFF3A1F5C)],
-        progress: '${magnetProgress.totalStars} / ${magnetLevels.length * 3}',
+        stars: magnetProgress.totalStars,
+        maxStars: magnetLevels.length * 3,
         open: () => MagnetLevelScreen(progress: magnetProgress, sound: sound),
       ),
       _GameEntry(
+        category: _Category.math,
+        title: 'Zahlenjagd',
+        description: 'Spring über die Hundertertafel bis zur Zielzahl!',
+        art: const HuntArt(),
+        colors: const [Color(0xFF26C6DA), Color(0xFF0F2D4A)],
+        stars: huntProgress.totalStars,
+        maxStars: huntLevels.length * 3,
+        open: () => HuntLevelScreen(progress: huntProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.math,
+        title: 'Rechentresor',
+        description: 'Dreh die Zahlenräder und rechne schriftlich plus!',
+        art: const SafeArt(),
+        colors: const [Color(0xFF90A4AE), Color(0xFF263238)],
+        stars: safeProgress.totalStars,
+        maxStars: safeLevels.length * 3,
+        open: () => SafeLevelScreen(progress: safeProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.letters,
         title: 'Buchstabensuche',
         description: 'Finde den Buchstaben – groß und klein!',
         art: const LetterArt(),
         colors: const [Color(0xFFFF8A65), Color(0xFF5D2A42)],
-        progress: '${letterProgress.totalStars} / ${letterLevels.length * 3}',
+        stars: letterProgress.totalStars,
+        maxStars: letterLevels.length * 3,
         open: () =>
             LetterLevelScreen.search(progress: letterProgress, sound: sound),
       ),
       _GameEntry(
+        category: _Category.letters,
         title: 'Nachspuren',
         description: 'Fahre die Punkte nach und schreibe den Buchstaben!',
         art: const TraceArt(),
         colors: const [Color(0xFFFFCA28), Color(0xFF6D4C41)],
-        progress: '${traceProgress.totalStars} / ${letterLevels.length * 3}',
+        stars: traceProgress.totalStars,
+        maxStars: letterLevels.length * 3,
         open: () => LetterLevelScreen(
           title: 'Nachspuren',
           subtitle: 'Fahre die Punkte mit dem Finger oder Stift nach!',
@@ -199,103 +221,87 @@ class MainMenuScreen extends StatelessWidget {
         ),
       ),
       _GameEntry(
-        title: 'Zahlenjagd',
-        description: 'Spring über die Hundertertafel bis zur Zielzahl!',
-        art: const HuntArt(),
-        colors: const [Color(0xFF26C6DA), Color(0xFF0F2D4A)],
-        progress: '${huntProgress.totalStars} / ${huntLevels.length * 3}',
-        open: () => HuntLevelScreen(progress: huntProgress, sound: sound),
+        category: _Category.letters,
+        title: 'Wortsuche',
+        description: 'Finde die versteckten Wörter im Buchstabenfeld!',
+        art: const WordSearchArt(),
+        colors: const [Color(0xFF26A69A), Color(0xFF1E3A6E)],
+        stars: wordProgress.totalStars,
+        maxStars: wordLevels.length * 3,
+        open: () => WordLevelScreen(progress: wordProgress, sound: sound),
       ),
       _GameEntry(
-        title: 'Rechentresor',
-        description: 'Dreh die Zahlenräder und rechne schriftlich plus!',
-        art: const SafeArt(),
-        colors: const [Color(0xFF90A4AE), Color(0xFF263238)],
-        progress: '${safeProgress.totalStars} / ${safeLevels.length * 3}',
-        open: () => SafeLevelScreen(progress: safeProgress, sound: sound),
+        category: _Category.puzzles,
+        title: 'TierDoku',
+        description: 'Ein Tier pro Zeile, Spalte und Farbe!',
+        art: const TierDokuArt(),
+        colors: const [Color(0xFF66BB6A), Color(0xFF1E5A3C)],
+        stars: tierDokuProgress.totalStars,
+        maxStars: tierDokuLevels.length * 3,
+        open: () =>
+            AnimalSelectScreen(progress: tierDokuProgress, sound: sound),
       ),
       _GameEntry(
-        title: 'Blitzrechnen',
-        description: 'Das Einmaleins im Schnelldurchlauf – auf Zeit!',
-        art: const BlitzArt(),
-        colors: const [Color(0xFFFFD54F), Color(0xFF4A148C)],
-        progress: '${blitzProgress.totalStars} / ${blitzLevels.length * 3}',
-        open: () => BlitzLevelScreen(progress: blitzProgress, sound: sound),
-      ),
-      _GameEntry(
-        title: 'Putzbot',
-        description: 'Programmiere den Roboter und räum den Park auf!',
-        art: const PutzbotArt(),
-        colors: const [Color(0xFF8FD3EE), Color(0xFF2E7D6B)],
-        progress: '${putzbotProgress.totalStars} / '
-            '${putzbotLevels.length * 3}',
-        open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
-      ),
-      _GameEntry(
+        category: _Category.puzzles,
         title: 'Hochhausstadt',
         description: 'Wie viele Häuser siehst du? Baue die Stadt im Kopf!',
         art: const TowerArt(),
         colors: const [Color(0xFF5C7FB8), Color(0xFF1B2A4A)],
-        progress: '${towerProgress.totalStars} / ${towerPuzzles.length * 3}',
+        stars: towerProgress.totalStars,
+        maxStars: towerPuzzles.length * 3,
         open: () => TowerLevelScreen(progress: towerProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.puzzles,
+        title: 'Farbenlabor',
+        description: 'Gieße die Farben, bis jedes Glas nur eine hat!',
+        art: const LabArt(),
+        colors: const [Color(0xFF7E57C2), Color(0xFF2A1B5E)],
+        stars: labProgress.totalStars,
+        maxStars: labLevels.length * 3,
+        open: () => LabLevelScreen(progress: labProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.puzzles,
+        title: 'Schiebepuzzle',
+        description: 'Zahlen ordnen oder Bilder aus Deutschland legen!',
+        art: const SlideNumberArt(),
+        colors: const [Color(0xFF29B6F6), Color(0xFF1A3D7C)],
+        stars: slideProgress.totalStars,
+        maxStars: pictureLevels.length * 3,
+        open: () => SlideModeScreen(progress: slideProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.puzzles,
+        title: 'Putzbot',
+        description: 'Programmiere den Roboter und räum den Park auf!',
+        art: const PutzbotArt(),
+        colors: const [Color(0xFF8FD3EE), Color(0xFF2E7D6B)],
+        stars: putzbotProgress.totalStars,
+        maxStars: putzbotLevels.length * 3,
+        open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
       ),
     ];
   }
 
+  List<_GameEntry> _gamesOf(_Category category) =>
+      _games.where((g) => g.category == category).toList();
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A0E2A), Color(0xFF4A2F6E)],
-          ),
-        ),
-        child: SafeArea(
-          child: ListenableBuilder(
-            listenable: player.listenable,
-            builder: (context, _) => LayoutBuilder(
-              builder: (context, constraints) =>
-                  _buildLayout(context, constraints),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _MenuFrame(
+        player: player,
+        builder: _buildLayout,
+      );
 
   Widget _buildLayout(BuildContext context, BoxConstraints constraints) {
     final w = constraints.maxWidth;
     final h = constraints.maxHeight;
     final unit = min(w, h) / 100;
     final pad = unit * 3;
-    final gap = unit * 4;
-    final titleSize = unit * 9;
-    final subtitleSize = unit * 3.5;
-
-    final games = _games;
-    final cards = games.length + 1; // + „Bald mehr“
-    final headerHeight = titleSize * 1.25 + subtitleSize * 1.4 + unit * 4;
-    final areaW = w - 2 * pad;
-    final areaH = h - 2 * pad - headerHeight;
-
-    // Spaltenzahl wählen, bei der die Karten am größten werden
-    // (Karten etwas höher als breit).
-    const aspect = 0.8;
-    var cardW = 0.0;
-    var cardH = 0.0;
-    for (var cols = 1; cols <= cards; cols++) {
-      final rows = (cards / cols).ceil();
-      var cw = (areaW - gap * (cols - 1)) / cols;
-      final ch = (areaH - gap * (rows - 1)) / rows;
-      cw = min(cw, ch * aspect);
-      if (cw > cardW) {
-        cardW = cw;
-        cardH = cw / aspect;
-      }
-    }
+    final portrait = h > w;
+    // Hochkant ist neben dem Spieler-Knopf kein Platz für den Titel, er
+    // rutscht darunter.
+    final titleTop = profile != null && portrait ? unit * 8 : 0.0;
 
     return Stack(
       children: [
@@ -303,41 +309,47 @@ class MainMenuScreen extends StatelessWidget {
           padding: EdgeInsets.all(pad),
           child: Column(
             children: [
+              SizedBox(height: titleTop),
               Text(
                 'Lernspiele',
                 style: TextStyle(
-                  fontSize: titleSize,
+                  fontSize: unit * 9,
                   height: 1.2,
                   fontWeight: FontWeight.w900,
                   color: Colors.white,
                 ),
               ),
               Text(
-                'Wähle ein Spiel!',
-                style: TextStyle(fontSize: subtitleSize, color: Colors.white70),
+                'Was möchtest du spielen?',
+                style: TextStyle(
+                  fontSize: unit * 3.5,
+                  height: 1.4,
+                  color: Colors.white70,
+                ),
               ),
               SizedBox(height: unit * 4),
               Expanded(
-                child: Center(
-                  child: Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final game in games)
-                        _GameCard(
-                          game: game,
-                          width: cardW,
-                          height: cardH,
+                child: Flex(
+                  direction: portrait ? Axis.vertical : Axis.horizontal,
+                  children: [
+                    for (final category in _Category.values) ...[
+                      if (category.index > 0) SizedBox.square(dimension: pad),
+                      Expanded(
+                        child: _CategoryCard(
+                          category: category,
+                          games: _gamesOf(category),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => game.open(),
+                              builder: (_) => _CategoryScreen(
+                                menu: this,
+                                category: category,
+                              ),
                             ),
                           ),
                         ),
-                      _ComingSoonCard(width: cardW, height: cardH),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -365,6 +377,139 @@ class MainMenuScreen extends StatelessWidget {
           child: AudioToggles(sound: sound, size: unit * 6),
         ),
       ],
+    );
+  }
+}
+
+/// Gemeinsamer Nachthimmel; baut bei neuen Sternen neu.
+class _MenuFrame extends StatelessWidget {
+  const _MenuFrame({required this.player, required this.builder});
+
+  final PlayerData player;
+  final Widget Function(BuildContext, BoxConstraints) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A0E2A), Color(0xFF4A2F6E)],
+          ),
+        ),
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: player.listenable,
+            builder: (context, _) => LayoutBuilder(builder: builder),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Die Spiele einer Kategorie.
+class _CategoryScreen extends StatelessWidget {
+  const _CategoryScreen({required this.menu, required this.category});
+
+  final MainMenuScreen menu;
+  final _Category category;
+
+  @override
+  Widget build(BuildContext context) => _MenuFrame(
+        player: menu.player,
+        builder: _buildLayout,
+      );
+
+  Widget _buildLayout(BuildContext context, BoxConstraints constraints) {
+    final unit = min(constraints.maxWidth, constraints.maxHeight) / 100;
+    final pad = unit * 3;
+    final gap = unit * 4;
+    final games = menu._gamesOf(category);
+
+    return Padding(
+      padding: EdgeInsets.all(pad),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Zum Hauptmenü',
+                iconSize: unit * 7,
+                color: Colors.white70,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              SizedBox(width: unit * 2),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      Icon(category.icon, size: unit * 9, color: Colors.white),
+                      SizedBox(width: unit * 2),
+                      Text(
+                        category.label,
+                        style: TextStyle(
+                          fontSize: unit * 7.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(width: unit * 2),
+              AudioToggles(sound: menu.sound, size: unit * 6),
+            ],
+          ),
+          SizedBox(height: unit * 3),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, area) {
+                // Spaltenzahl wählen, bei der die Karten am größten werden.
+                var cardW = 0.0;
+                var cardH = 0.0;
+                for (var cols = 1; cols <= games.length; cols++) {
+                  final rows = (games.length / cols).ceil();
+                  var cw = (area.maxWidth - gap * (cols - 1)) / cols;
+                  var ch = (area.maxHeight - gap * (rows - 1)) / rows;
+                  cw = min(cw, ch * 1.7);
+                  ch = min(ch, cw / 0.8);
+                  if (cw * ch > cardW * cardH) {
+                    cardW = cw.floorToDouble();
+                    cardH = ch.floorToDouble();
+                  }
+                }
+                return Center(
+                  child: Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final game in games)
+                        _GameCard(
+                          game: game,
+                          width: cardW,
+                          height: cardH,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => game.open(),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -467,6 +612,139 @@ class _SwitchPlayerButton extends StatelessWidget {
   }
 }
 
+/// Gesammelte Sterne, z. B. „★ 4 / 30“.
+Widget _starCount(int stars, int maxStars, double size) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: size * 1.35, color: Colors.amber),
+          SizedBox(width: size * 0.17),
+          Text(
+            '$stars / $maxStars',
+            style: TextStyle(
+              fontSize: size,
+              height: 1.2,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+
+/// Große Kachel einer Kategorie mit den Bildern ihrer Spiele.
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.category,
+    required this.games,
+    required this.onTap,
+  });
+
+  final _Category category;
+  final List<_GameEntry> games;
+  final VoidCallback onTap;
+
+  /// Größe und Abstand der Bilder, bevor sie eingepasst werden.
+  static const _art = 100.0;
+  static const _gap = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      // Hohe Kachel: Bilder zu zweit nebeneinander, breite: alle in einer
+      // Reihe. Der Platz ist überall für fünf Bilder, damit sie in jeder
+      // Kachel gleich groß sind.
+      final tall = c.maxHeight > c.maxWidth;
+      final u = min(c.maxWidth, c.maxHeight * (tall ? 1 : 1.6)) / 100;
+      final (cols, rows) = tall ? (2, 3) : (5, 1);
+      final radius = BorderRadius.circular(u * 7);
+      return Material(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        elevation: 8,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: category.colors,
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.all(u * 6),
+              child: Column(
+                children: [
+                  if (tall)
+                    Icon(category.icon, size: u * 24, color: Colors.white),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!tall) ...[
+                          Icon(category.icon,
+                              size: u * 15, color: Colors.white),
+                          SizedBox(width: u * 3),
+                        ],
+                        Text(
+                          category.label,
+                          style: TextStyle(
+                            fontSize: u * 11,
+                            height: 1.2,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: u * 4),
+                  Expanded(
+                    child: Center(
+                      child: FittedBox(
+                        child: SizedBox(
+                          width: cols * _art + (cols - 1) * _gap,
+                          height: rows * _art + (rows - 1) * _gap,
+                          child: Wrap(
+                            spacing: _gap,
+                            runSpacing: _gap,
+                            alignment: WrapAlignment.center,
+                            runAlignment: WrapAlignment.center,
+                            children: [
+                              for (final game in games)
+                                SizedBox.square(
+                                  dimension: _art,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: game.art,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: u * 4),
+                  _starCount(
+                    games.fold(0, (sum, g) => sum + g.stars),
+                    games.fold(0, (sum, g) => sum + g.maxStars),
+                    u * 8,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// Karte eines Spiels: Bild, Titel, Beschreibung und Sterne.
 class _GameCard extends StatelessWidget {
   const _GameCard({
     required this.game,
@@ -483,7 +761,9 @@ class _GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = min(width, height) / 100;
-    final radius = BorderRadius.circular(u * 7);
+    final radius = BorderRadius.circular(u * 9);
+    // Auf kleinen Karten (iPhone) wäre die Beschreibung unlesbar klein.
+    final textSize = u * 5.4;
     return SizedBox(
       width: width,
       height: height,
@@ -502,100 +782,53 @@ class _GameCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.all(u * 6),
+              padding: EdgeInsets.all(u * 5),
               child: Column(
                 children: [
                   Expanded(
                     child: AspectRatio(
                       aspectRatio: 1,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(u * 9),
+                        borderRadius: BorderRadius.circular(u * 7),
                         child: game.art,
                       ),
                     ),
                   ),
-                  SizedBox(height: u * 4),
+                  SizedBox(height: u * 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       game.title,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: u * 11,
-                        height: 1.1,
+                        fontSize: u * 12,
+                        height: 1.15,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
                       ),
                     ),
                   ),
-                  SizedBox(height: u * 1.5),
-                  Text(
-                    game.description,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: u * 5, color: Colors.white),
-                  ),
-                  if (game.progress != null) ...[
-                    SizedBox(height: u * 3),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.star_rounded,
-                            size: u * 8, color: Colors.amber),
-                        SizedBox(width: u * 1.5),
-                        Text(
-                          game.progress!,
-                          style: TextStyle(
-                            fontSize: u * 6,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+                  if (textSize >= 10) ...[
+                    SizedBox(height: u * 1),
+                    Text(
+                      game.description,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: textSize,
+                        height: 1.2,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
+                  SizedBox(height: u * 1.5),
+                  _starCount(game.stars, game.maxStars, u * 7.5),
                 ],
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Platzhalter für weitere Spiele.
-class _ComingSoonCard extends StatelessWidget {
-  const _ComingSoonCard({required this.width, required this.height});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final u = min(width, height) / 100;
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(u * 7),
-        border: Border.all(color: Colors.white24, width: u * 0.8),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.auto_awesome_rounded, size: u * 22, color: Colors.white38),
-          SizedBox(height: u * 4),
-          Text(
-            'Bald mehr Spiele',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: u * 8,
-              fontWeight: FontWeight.w800,
-              color: Colors.white54,
-            ),
-          ),
-        ],
       ),
     );
   }

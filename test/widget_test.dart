@@ -15,32 +15,74 @@ void main() {
   testWidgets('Hauptmenü führt zum Sternenflug und zurück', (tester) async {
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
-    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
-    expect(find.text('Bald mehr Spiele'), findsOneWidget);
-    // Sternenflug, Mengenmagnet und Zahlenjagd haben je 10 Level.
-    expect(find.text('0 / 30'), findsNWidgets(3));
+    expect(find.text('Was möchtest du spielen?'), findsOneWidget);
+    // Die Kacheln zählen die Sterne aller Spiele der Kategorie zusammen.
+    expect(find.text('0 / 153'), findsOneWidget);
+    expect(find.text('0 / 210'), findsOneWidget);
+    expect(find.text('0 / 375'), findsOneWidget);
+    expect(find.text('Sternenflug'), findsNothing);
+
+    await openCategory(tester, 'Buchstaben & Wörter');
+    // Buchstabensuche und Nachspuren, dazu Wortsuche mit 12 Leveln.
+    expect(find.text('0 / 87'), findsNWidgets(2));
+    expect(find.text('0 / 36'), findsOneWidget);
+    expect(find.text('Sternenflug'), findsNothing);
+    await tester.tap(find.byTooltip('Zum Hauptmenü'));
+    await tester.pumpAndSettle();
+
+    await openCategory(tester, 'Knobeln');
     // TierDoku und Schiebepuzzle (Bilder) haben je 15 Level.
     expect(find.text('0 / 45'), findsNWidgets(2));
     expect(find.text('0 / 60'), findsOneWidget);
-    // Putzbot: Welt 1 mit 15 und Welt 2 mit 30 Leveln.
-    expect(find.text('0 / 135'), findsOneWidget);
     // Hochhausstadt hat 30 Level.
     expect(find.text('0 / 90'), findsOneWidget);
-    // Buchstabensuche und Nachspuren.
-    expect(find.text('0 / 87'), findsNWidgets(2));
-    // Rechentresor hat 9 Level.
+    // Putzbot: Welt 1 mit 15 und Welt 2 mit 30 Leveln.
+    expect(find.text('0 / 135'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zum Hauptmenü'));
+    await tester.pumpAndSettle();
+
+    await openCategory(tester, 'Rechnen');
+    // Sternenflug, Mengenmagnet und Zahlenjagd haben je 10 Level.
+    expect(find.text('0 / 30'), findsNWidgets(3));
+    // Rechentresor hat 9 Level, Blitzrechnen 12.
     expect(find.text('0 / 27'), findsOneWidget);
-    // Blitzrechnen hat 12 Level.
-    expect(find.text('0 / 36'), findsNWidgets(2));
+    expect(find.text('0 / 36'), findsOneWidget);
 
     await tester.tap(find.text('Sternenflug'));
     await tester.pumpAndSettle();
     expect(find.text('1×1 Sternenflug'), findsOneWidget);
     expect(find.text('1er-Reihe'), findsOneWidget);
 
+    // Zurück geht es über die Kategorie zum Hauptmenü.
+    await tester.tap(find.byTooltip('Zurück zu den Spielen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blitzrechnen'), findsOneWidget);
     await tester.tap(find.byTooltip('Zum Hauptmenü'));
     await tester.pumpAndSettle();
-    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
+    expect(find.text('Was möchtest du spielen?'), findsOneWidget);
+  });
+
+  testWidgets('Hauptmenü und Kategorien passen auf iPad und iPhone',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    for (final (size, ratio) in [
+      (const Size(2360, 1640), 2.0),
+      (const Size(1640, 2360), 2.0),
+      (const Size(1206, 2622), 3.0),
+      (const Size(2622, 1206), 3.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await tester
+          .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+      expect(tester.takeException(), isNull, reason: '$size');
+      for (final category in ['Rechnen', 'Buchstaben & Wörter', 'Knobeln']) {
+        await openCategory(tester, category);
+        expect(tester.takeException(), isNull, reason: '$category $size');
+        await tester.tap(find.byTooltip('Zum Hauptmenü'));
+        await tester.pumpAndSettle();
+      }
+    }
   });
 
   testWidgets('Ton lässt sich stummschalten', (tester) async {
@@ -73,6 +115,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+    await openCategory(tester, 'Buchstaben & Wörter');
     await tester.tap(find.text('Wortsuche'));
     await tester.pumpAndSettle();
     expect(find.text('Tiere'), findsOneWidget);
@@ -108,6 +151,7 @@ void main() {
           tierDokuProgress: progress,
         ),
         SoundService.disabled()));
+    await openCategory(tester, 'Knobeln');
     await tester.tap(find.text('TierDoku'));
     await tester.pumpAndSettle();
     expect(find.text('Wähle dein Tier!'), findsOneWidget);
@@ -130,6 +174,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+    await openCategory(tester, 'Knobeln');
     await tester.tap(find.text('Farbenlabor'));
     await tester.pumpAndSettle();
     expect(find.text('3 Farben'), findsNWidgets(2));
@@ -163,6 +208,7 @@ void main() {
           slideProgress: slide,
         ),
         SoundService.disabled()));
+    await openCategory(tester, 'Knobeln');
     await tester.tap(find.text('Schiebepuzzle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Zahlen'));
@@ -187,6 +233,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+    await openCategory(tester, 'Rechnen');
     await tester.tap(find.text('Mengenmagnet'));
     await tester.pumpAndSettle();
     // Alle zehn Summen sind offen.
@@ -214,6 +261,7 @@ void main() {
           letterProgress: letters,
         ),
         SoundService.disabled()));
+    await openCategory(tester, 'Buchstaben & Wörter');
     await tester.tap(find.text('Buchstabensuche'));
     await tester.pumpAndSettle();
     expect(find.text('Üü', findRichText: true), findsOneWidget);
@@ -242,6 +290,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+    await openCategory(tester, 'Buchstaben & Wörter');
     await tester.tap(find.text('Nachspuren'));
     await tester.pumpAndSettle();
     expect(find.text('Fahre die Punkte mit dem Finger oder Stift nach!'),
@@ -265,6 +314,7 @@ void main() {
           traceProgress: trace,
         ),
         SoundService.disabled()));
+    await openCategory(tester, 'Buchstaben & Wörter');
     await tester.tap(find.text('Nachspuren'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Namen eingeben'));
@@ -294,6 +344,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+    await openCategory(tester, 'Rechnen');
     await tester.tap(find.text('Zahlenjagd'));
     await tester.pumpAndSettle();
     expect(find.text('Master'), findsOneWidget);
@@ -317,6 +368,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Master'), findsOneWidget);
   });
+}
+
+/// Tippt im Hauptmenü auf eine Kategorie.
+Future<void> openCategory(WidgetTester tester, String category) async {
+  await tester.tap(find.text(category));
+  await tester.pumpAndSettle();
 }
 
 Widget menuApp(PlayerData player, SoundService sound) => MaterialApp(

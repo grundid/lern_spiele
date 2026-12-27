@@ -78,7 +78,7 @@ class TowerLevelScreen extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'Zum Hauptmenü',
+                tooltip: 'Zurück zu den Spielen',
                 iconSize: unit * 6,
                 color: Colors.white70,
                 onPressed: () => Navigator.of(context).pop(),

@@ -145,7 +145,28 @@ void main() {
     await drawPattern(tester, z);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
+    expect(find.text('Was möchtest du spielen?'), findsOneWidget);
+
+    // Hochkant (iPad, iPhone) liegt der Titel unter dem Spieler-Knopf.
+    for (final (size, ratio) in [
+      (const Size(1640, 2360), 2.0),
+      (const Size(1206, 2622), 3.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(
+        tester
+            .getRect(find.text('Lernspiele'))
+            .overlaps(tester.getRect(find.text('Spieler wechseln'))),
+        isFalse,
+        reason: '$size',
+      );
+    }
+    tester.view.physicalSize = const Size(2360, 1640);
+    tester.view.devicePixelRatio = 2;
+    await tester.pump();
 
     // Das Kind wählt selbst ein anderes Tier.
     await tester.tap(find.byTooltip('Tier ändern'));
@@ -156,7 +177,7 @@ void main() {
     await tester.tap(find.text('Fertig'));
     await tester.pumpAndSettle();
     expect(profiles.profiles.single.avatar, '🐲');
-    expect(find.text('Wähle ein Spiel!'), findsOneWidget);
+    expect(find.text('Was möchtest du spielen?'), findsOneWidget);
     expect(find.text('🐲'), findsOneWidget);
 
     // Spieler wechseln führt zurück zur Auswahl.

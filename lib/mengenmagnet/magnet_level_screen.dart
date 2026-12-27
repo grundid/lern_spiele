@@ -122,7 +122,7 @@ class MagnetLevelScreen extends StatelessWidget {
           top: pad * 0.4,
           left: pad * 0.4,
           child: IconButton(
-            tooltip: 'Zum Hauptmenü',
+            tooltip: 'Zurück zu den Spielen',
             iconSize: unit * 6,
             color: Colors.white70,
             onPressed: () => Navigator.of(context).pop(),
