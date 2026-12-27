@@ -55,6 +55,9 @@ class SoundService extends ChangeNotifier {
   final Map<Sfx, AudioPool> _pools = {};
   FlutterTts? _tts;
 
+  static const _normalRate = 0.45;
+  double _rate = _normalRate;
+
   AudioPlayer? _music;
   bool _musicWanted = false;
   bool _musicPlaying = false;
@@ -120,7 +123,7 @@ class SoundService extends ChangeNotifier {
         );
       }
       await tts.setLanguage('de-DE');
-      await tts.setSpeechRate(0.45);
+      await tts.setSpeechRate(_normalRate);
       await tts.awaitSpeakCompletion(false);
       // Musik absenken, solange die Stimme spricht.
       void speaking(bool value) {
@@ -242,14 +245,22 @@ class SoundService extends ChangeNotifier {
 
   /// Liest [text] vor. Mit [interrupt] wird laufendes Vorlesen abgebrochen,
   /// sonst kommt der Text danach an die Reihe.
-  void say(String text, {bool interrupt = false}) {
+  /// [slow]: deutlich langsamer, z. B. zum Mitschreiben.
+  void say(String text, {bool interrupt = false, bool slow = false}) {
     final tts = _tts;
     if (!enabled || _muted || tts == null) return;
     if (interrupt) tts.stop();
+    _setRate(tts, slow ? 0.25 : _normalRate);
     tts.speak(text);
   }
 
   /// Bricht das Vorlesen ab (z. B. beim Verlassen des Spiels).
+  void _setRate(FlutterTts tts, double rate) {
+    if (rate == _rate) return;
+    _rate = rate;
+    tts.setSpeechRate(rate);
+  }
+
   void stopSpeaking() => _tts?.stop();
 
   /// Liest [text] vor und wartet, bis die Stimme fertig ist.
@@ -265,6 +276,7 @@ class SoundService extends ChangeNotifier {
     _sayDone = done;
     _awaitingStart = true;
     await tts.stop();
+    _setRate(tts, _normalRate);
     await tts.speak(text);
     // Falls kein Ende gemeldet wird: nach großzügig geschätzter Zeit
     // weitermachen.

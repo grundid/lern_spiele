@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../blitzrechnen/blitz_progress.dart';
 import '../buchstaben/letter_progress.dart';
 import '../farbenlabor/lab_progress.dart';
+import '../diktat/dictation_store.dart';
 import '../hochhaus/tower_progress.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/magnet_progress.dart';
@@ -31,6 +32,7 @@ class PlayerData {
     required this.blitzProgress,
     required this.putzbotProgress,
     required this.towerProgress,
+    required this.dictation,
   });
 
   /// Für Tests: ohne Speicherung; einzelne Spielstände lassen sich vorgeben.
@@ -48,6 +50,7 @@ class PlayerData {
     BlitzProgress? blitzProgress,
     PutzbotProgress? putzbotProgress,
     TowerProgress? towerProgress,
+    DictationStore? dictation,
   }) =>
       PlayerData(
         store: store ?? ProgressStore.inMemory(),
@@ -63,6 +66,7 @@ class PlayerData {
         blitzProgress: blitzProgress ?? BlitzProgress.inMemory(),
         putzbotProgress: putzbotProgress ?? PutzbotProgress.inMemory(),
         towerProgress: towerProgress ?? TowerProgress.inMemory(),
+        dictation: dictation ?? DictationStore.inMemory(),
       );
 
   /// Lädt die Spielstände des Profils. Für „Mein Name“ beim Nachspuren
@@ -83,6 +87,7 @@ class PlayerData {
       blitzProgress: await BlitzProgress.load(prefix: prefix),
       putzbotProgress: await PutzbotProgress.load(prefix: prefix),
       towerProgress: await TowerProgress.load(prefix: prefix),
+      dictation: await DictationStore.load(prefix: prefix),
     );
     data.traceProgress.name ??= profile.name;
     return data;
@@ -101,6 +106,7 @@ class PlayerData {
   final BlitzProgress blitzProgress;
   final PutzbotProgress putzbotProgress;
   final TowerProgress towerProgress;
+  final DictationStore dictation;
 
   Listenable get listenable => Listenable.merge([
         store,
@@ -116,5 +122,6 @@ class PlayerData {
         blitzProgress,
         putzbotProgress,
         towerProgress,
+        dictation,
       ]);
 }

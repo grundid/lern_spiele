@@ -42,6 +42,7 @@ import '../wordsearch/word_search_art.dart';
 import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
+import '../diktat/dictation_lists_screen.dart';
 import '../hochhaus/tower_level_screen.dart';
 import '../hochhaus/tower_progress.dart';
 import '../hochhaus/tower_puzzles.dart';
@@ -229,6 +230,17 @@ class MainMenuScreen extends StatelessWidget {
         stars: wordProgress.totalStars,
         maxStars: wordLevels.length * 3,
         open: () => WordLevelScreen(progress: wordProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.letters,
+        title: 'Diktat',
+        description: 'Übe deine eigenen Wörter: hören und schreiben!',
+        art: const DictationArt(),
+        colors: const [Color(0xFF42A5A9), Color(0xFF14425C)],
+        // Ein Stern pro gelerntem Wort.
+        stars: player.dictation.learnedWords,
+        maxStars: player.dictation.totalWords,
+        open: () => DictationListsScreen(store: player.dictation, sound: sound),
       ),
       _GameEntry(
         category: _Category.puzzles,
@@ -823,7 +835,8 @@ class _GameCard extends StatelessWidget {
                     ),
                   ],
                   SizedBox(height: u * 1.5),
-                  _starCount(game.stars, game.maxStars, u * 7.5),
+                  if (game.maxStars > 0)
+                    _starCount(game.stars, game.maxStars, u * 7.5),
                 ],
               ),
             ),
