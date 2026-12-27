@@ -33,8 +33,6 @@ class DictationGameScreen extends StatefulWidget {
 }
 
 class _DictationGameScreenState extends State<DictationGameScreen> {
-  static const _maxLength = 40;
-
   late DictationSession _session;
   String _typed = '';
   bool _shift = false;
@@ -71,7 +69,9 @@ class _DictationGameScreenState extends State<DictationGameScreen> {
   }
 
   void _key(String c) {
-    if (_phase != _Phase.typing || _typed.length >= _maxLength) return;
+    // Etwas mehr als das Wort lang ist, mindestens 40 Zeichen.
+    final limit = max(40, (_session.current?.text.length ?? 0) + 10);
+    if (_phase != _Phase.typing || _typed.length >= limit) return;
     setState(() {
       _typed += c;
       _shift = false;

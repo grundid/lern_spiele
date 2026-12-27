@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../audio/sound_service.dart';
 import '../widgets/audio_toggles.dart';
 import 'dictation_game_screen.dart';
+import 'dictation_share_screens.dart';
 import 'dictation_store.dart';
 
 const dictationBackground = LinearGradient(
@@ -166,19 +167,23 @@ class DictationListsScreen extends StatelessWidget {
             ],
           ),
           SizedBox(height: unit * 2),
-          FilledButton.icon(
-            onPressed: () => _edit(context),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFFB74D),
-              foregroundColor: inkColor,
-              padding:
-                  EdgeInsets.symmetric(horizontal: t * 5, vertical: t * 2.2),
-            ),
-            icon: Icon(Icons.add_rounded, size: t * 6),
-            label: Text(
-              'Neue Wörter',
-              style: TextStyle(fontSize: t * 4, fontWeight: FontWeight.w800),
-            ),
+          Wrap(
+            spacing: t * 3,
+            runSpacing: t * 1.5,
+            alignment: WrapAlignment.center,
+            children: [
+              _action(t, 'Neue Wörter', Icons.add_rounded,
+                  const Color(0xFFFFB74D), () => _edit(context)),
+              _action(
+                t,
+                'Liste scannen',
+                Icons.qr_code_scanner_rounded,
+                const Color(0xFFB0D4DE),
+                () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => DictationScanScreen(store: store),
+                )),
+              ),
+            ],
           ),
           SizedBox(height: unit * 3),
           Expanded(
@@ -208,6 +213,22 @@ class DictationListsScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _action(double t, String label, IconData icon, Color color,
+          VoidCallback onTap) =>
+      FilledButton.icon(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: inkColor,
+          padding: EdgeInsets.symmetric(horizontal: t * 4, vertical: t * 2),
+        ),
+        icon: Icon(icon, size: t * 5.5),
+        label: Text(
+          label,
+          style: TextStyle(fontSize: t * 3.8, fontWeight: FontWeight.w800),
+        ),
+      );
 
   Widget _card(BuildContext context, DictationList list, double t) {
     final done = list.doneCount;
@@ -243,6 +264,17 @@ class DictationListsScreen extends StatelessWidget {
                             color: inkColor,
                           ),
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Liste teilen',
+                        iconSize: t * 4.5,
+                        color: Colors.blueGrey,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DictationShareScreen(list: list),
+                          ),
+                        ),
+                        icon: const Icon(Icons.qr_code_2_rounded),
                       ),
                       IconButton(
                         tooltip: 'Wörter ändern',

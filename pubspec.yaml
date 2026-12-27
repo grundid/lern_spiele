@@ -11,6 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_tts: ^4.2.5
+  mobile_scanner: ^7.5.1
+  qr_flutter: ^4.1.0
   shared_preferences: ^2.3.2
 
 dev_dependencies:

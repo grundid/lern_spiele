@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dictation_code.dart';
+
 /// Ein Wort aus einer Liste und wie gut es schon sitzt.
 class DictationWord {
   DictationWord(this.text, {this.right = 0, this.wrong = 0, bool? learned})
@@ -43,7 +45,8 @@ class DictationWord {
 class DictationList {
   DictationList({required this.id, required this.created, required this.words});
 
-  final int id;
+  /// Zufällige Kennung, auf allen Geräten dieselbe.
+  final String id;
   final DateTime created;
   final List<DictationWord> words;
 
@@ -56,8 +59,18 @@ class DictationList {
         'words': [for (final w in words) w.toJson()],
       };
 
+  static String newId() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final random = Random.secure();
+    return [
+      for (var i = 0; i < 12; i++) chars[random.nextInt(chars.length)],
+    ].join();
+  }
+
   static DictationList fromJson(Map<String, dynamic> j) => DictationList(
-        id: j['id'] as int,
+        // Früher zählte jedes Gerät selbst (1, 2, 3 …). Solche Nummern
+        // gäbe es doppelt, deshalb bekommen sie eine neue Kennung.
+        id: j['id'] is String ? j['id'] as String : newId(),
         created: DateTime.parse(j['created'] as String),
         words: [
           for (final w in j['words'] as List)
@@ -105,19 +118,35 @@ class DictationStore extends ChangeNotifier {
   }
 
   /// Die neuesten zuerst.
-  List<DictationList> get lists => [..._lists]..sort((a, b) {
-      final byDate = b.created.compareTo(a.created);
-      return byDate != 0 ? byDate : b.id.compareTo(a.id);
-    });
+  List<DictationList> get lists =>
+      [..._lists]..sort((a, b) => b.created.compareTo(a.created));
+
+  DictationList? byId(String id) {
+    for (final l in _lists) {
+      if (l.id == id) return l;
+    }
+    return null;
+  }
+
+  /// Übernimmt eine gescannte Liste. Ist sie schon da, werden nur die
+  /// Wörter aktualisiert; der Lernstand gebliebener Wörter bleibt.
+  void receive(SharedList shared) {
+    final known = byId(shared.id);
+    if (known != null) {
+      setWords(known, shared.words);
+    } else {
+      add(shared.words, now: shared.created, id: shared.id);
+    }
+  }
 
   /// Ein Stern pro gelerntem Wort.
   int get learnedWords =>
       _lists.fold(0, (s, l) => s + l.words.where((w) => w.learned).length);
   int get totalWords => _lists.fold(0, (s, l) => s + l.words.length);
 
-  DictationList add(List<String> words, {DateTime? now}) {
+  DictationList add(List<String> words, {DateTime? now, String? id}) {
     final list = DictationList(
-      id: _lists.fold(0, (m, l) => max(m, l.id)) + 1,
+      id: id ?? DictationList.newId(),
       created: now ?? DateTime.now(),
       words: [for (final w in words) DictationWord(w)],
     );
@@ -159,6 +188,8 @@ class DictationStore extends ChangeNotifier {
         for (final l in json['lists'] as List)
           DictationList.fromJson(l as Map<String, dynamic>),
       ]);
+      // Neue Kennungen alter Listen gleich festhalten.
+      if ((json['lists'] as List).any((l) => (l as Map)['id'] is int)) save();
     } catch (e) {
       debugPrint('Wörterlisten nicht lesbar: $e');
     }
