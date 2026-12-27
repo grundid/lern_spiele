@@ -42,6 +42,9 @@ import '../wordsearch/word_search_art.dart';
 import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
+import '../hochhaus/tower_level_screen.dart';
+import '../hochhaus/tower_progress.dart';
+import '../hochhaus/tower_puzzles.dart';
 import '../putzbot/putzbot_levels.dart';
 import '../putzbot/putzbot_progress.dart';
 import '../putzbot/putzbot_screen.dart';
@@ -104,6 +107,7 @@ class MainMenuScreen extends StatelessWidget {
   SafeProgress get safeProgress => player.safeProgress;
   BlitzProgress get blitzProgress => player.blitzProgress;
   PutzbotProgress get putzbotProgress => player.putzbotProgress;
+  TowerProgress get towerProgress => player.towerProgress;
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -226,6 +230,14 @@ class MainMenuScreen extends StatelessWidget {
         progress: '${putzbotProgress.totalStars} / '
             '${putzbotLevels.length * 3}',
         open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
+      ),
+      _GameEntry(
+        title: 'Hochhausstadt',
+        description: 'Wie viele Häuser siehst du? Baue die Stadt im Kopf!',
+        art: const TowerArt(),
+        colors: const [Color(0xFF5C7FB8), Color(0xFF1B2A4A)],
+        progress: '${towerProgress.totalStars} / ${towerPuzzles.length * 3}',
+        open: () => TowerLevelScreen(progress: towerProgress, sound: sound),
       ),
     ];
   }

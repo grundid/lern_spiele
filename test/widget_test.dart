@@ -24,6 +24,8 @@ void main() {
     expect(find.text('0 / 60'), findsOneWidget);
     // Putzbot: Welt 1 mit 15 und Welt 2 mit 30 Leveln.
     expect(find.text('0 / 135'), findsOneWidget);
+    // Hochhausstadt hat 30 Level.
+    expect(find.text('0 / 90'), findsOneWidget);
     // Buchstabensuche und Nachspuren.
     expect(find.text('0 / 87'), findsNWidgets(2));
     // Rechentresor hat 9 Level.

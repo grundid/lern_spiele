@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../blitzrechnen/blitz_progress.dart';
 import '../buchstaben/letter_progress.dart';
 import '../farbenlabor/lab_progress.dart';
+import '../hochhaus/tower_progress.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/magnet_progress.dart';
 import '../nachspuren/trace_progress.dart';
@@ -29,6 +30,7 @@ class PlayerData {
     required this.safeProgress,
     required this.blitzProgress,
     required this.putzbotProgress,
+    required this.towerProgress,
   });
 
   /// Für Tests: ohne Speicherung; einzelne Spielstände lassen sich vorgeben.
@@ -45,6 +47,7 @@ class PlayerData {
     SafeProgress? safeProgress,
     BlitzProgress? blitzProgress,
     PutzbotProgress? putzbotProgress,
+    TowerProgress? towerProgress,
   }) =>
       PlayerData(
         store: store ?? ProgressStore.inMemory(),
@@ -59,6 +62,7 @@ class PlayerData {
         safeProgress: safeProgress ?? SafeProgress.inMemory(),
         blitzProgress: blitzProgress ?? BlitzProgress.inMemory(),
         putzbotProgress: putzbotProgress ?? PutzbotProgress.inMemory(),
+        towerProgress: towerProgress ?? TowerProgress.inMemory(),
       );
 
   /// Lädt die Spielstände des Profils. Für „Mein Name“ beim Nachspuren
@@ -78,6 +82,7 @@ class PlayerData {
       safeProgress: await SafeProgress.load(prefix: prefix),
       blitzProgress: await BlitzProgress.load(prefix: prefix),
       putzbotProgress: await PutzbotProgress.load(prefix: prefix),
+      towerProgress: await TowerProgress.load(prefix: prefix),
     );
     data.traceProgress.name ??= profile.name;
     return data;
@@ -95,6 +100,7 @@ class PlayerData {
   final SafeProgress safeProgress;
   final BlitzProgress blitzProgress;
   final PutzbotProgress putzbotProgress;
+  final TowerProgress towerProgress;
 
   Listenable get listenable => Listenable.merge([
         store,
@@ -109,5 +115,6 @@ class PlayerData {
         safeProgress,
         blitzProgress,
         putzbotProgress,
+        towerProgress,
       ]);
 }
