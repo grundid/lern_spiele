@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Mit der Kamera scannst du den QR-Code einer Wörterliste vom anderen Gerät.</string>
+	<string>Die Kamera erkennt bei Bewegungsspielen, wie du dich bewegst, und scannt den QR-Code einer Wörterliste. Bilder werden nicht gespeichert oder verschickt.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

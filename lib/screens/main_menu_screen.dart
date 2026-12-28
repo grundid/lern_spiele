@@ -43,6 +43,10 @@ import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
 import '../diktat/dictation_lists_screen.dart';
+import '../bewegung/body_source.dart';
+import '../hampelmann/jack_art.dart';
+import '../hampelmann/jack_progress.dart';
+import '../hampelmann/jack_select_screen.dart';
 import '../hochhaus/tower_level_screen.dart';
 import '../hochhaus/tower_progress.dart';
 import '../hochhaus/tower_puzzles.dart';
@@ -59,7 +63,9 @@ enum _Category {
   letters('Buchstaben & Wörter', Icons.abc_rounded,
       [Color(0xFF00ACC1), Color(0xFF1E3A6E)]),
   puzzles('Knobeln', Icons.extension_rounded,
-      [Color(0xFF7CB342), Color(0xFF1E5A4C)]);
+      [Color(0xFF7CB342), Color(0xFF1E5A4C)]),
+  movement('Bewegung', Icons.directions_run_rounded,
+      [Color(0xFFEF5350), Color(0xFF6A1B4D)]);
 
   const _Category(this.label, this.icon, this.colors);
 
@@ -129,6 +135,7 @@ class MainMenuScreen extends StatelessWidget {
   BlitzProgress get blitzProgress => player.blitzProgress;
   PutzbotProgress get putzbotProgress => player.putzbotProgress;
   TowerProgress get towerProgress => player.towerProgress;
+  JackProgress get jackProgress => player.jackProgress;
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -293,6 +300,18 @@ class MainMenuScreen extends StatelessWidget {
         maxStars: putzbotLevels.length * 3,
         open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
       ),
+      // Bewegungsspiele brauchen die Körpererkennung von iPad und iPhone.
+      if (BodySource.supported)
+        _GameEntry(
+          category: _Category.movement,
+          title: 'Hampelmann',
+          description: 'Spring vor der Kamera saubere Hampelmänner!',
+          art: const JackArt(),
+          colors: const [Color(0xFFFFB74D), Color(0xFFB23A48)],
+          stars: jackProgress.totalStars,
+          maxStars: JackProgress.maxStars,
+          open: () => JackSelectScreen(progress: jackProgress, sound: sound),
+        ),
     ];
   }
 
@@ -344,7 +363,9 @@ class MainMenuScreen extends StatelessWidget {
                 child: Flex(
                   direction: portrait ? Axis.vertical : Axis.horizontal,
                   children: [
-                    for (final category in _Category.values) ...[
+                    // Kategorien ohne Spiele (auf diesem Gerät) weglassen.
+                    for (final category in _Category.values
+                        .where((c) => _gamesOf(c).isNotEmpty)) ...[
                       if (category.index > 0) SizedBox.square(dimension: pad),
                       Expanded(
                         child: _CategoryCard(

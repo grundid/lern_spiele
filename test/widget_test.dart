@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
 import 'package:ein_mal_eins/buchstaben/letter_progress.dart';
@@ -76,14 +77,33 @@ void main() {
       await tester
           .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
       expect(tester.takeException(), isNull, reason: '$size');
-      for (final category in ['Rechnen', 'Buchstaben & Wörter', 'Knobeln']) {
+      for (final category in [
+        'Rechnen',
+        'Buchstaben & Wörter',
+        'Knobeln',
+        'Bewegung',
+      ]) {
         await openCategory(tester, category);
         expect(tester.takeException(), isNull, reason: '$category $size');
         await tester.tap(find.byTooltip('Zum Hauptmenü'));
         await tester.pumpAndSettle();
       }
     }
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('Bewegungsspiele gibt es nur mit Körpererkennung',
+      (tester) async {
+    await tester
+        .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    expect(find.text('Bewegung'), ios ? findsOneWidget : findsNothing);
+    if (!ios) return;
+    await openCategory(tester, 'Bewegung');
+    expect(find.text('Hampelmann'), findsOneWidget);
+    expect(find.text('0 / 27'), findsOneWidget);
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
 
   testWidgets('Ton lässt sich stummschalten', (tester) async {
     final sound = SoundService.disabled();

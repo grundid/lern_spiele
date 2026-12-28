@@ -4,6 +4,7 @@ import '../blitzrechnen/blitz_progress.dart';
 import '../buchstaben/letter_progress.dart';
 import '../farbenlabor/lab_progress.dart';
 import '../diktat/dictation_store.dart';
+import '../hampelmann/jack_progress.dart';
 import '../hochhaus/tower_progress.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/magnet_progress.dart';
@@ -32,6 +33,7 @@ class PlayerData {
     required this.blitzProgress,
     required this.putzbotProgress,
     required this.towerProgress,
+    required this.jackProgress,
     required this.dictation,
   });
 
@@ -50,6 +52,7 @@ class PlayerData {
     BlitzProgress? blitzProgress,
     PutzbotProgress? putzbotProgress,
     TowerProgress? towerProgress,
+    JackProgress? jackProgress,
     DictationStore? dictation,
   }) =>
       PlayerData(
@@ -66,6 +69,7 @@ class PlayerData {
         blitzProgress: blitzProgress ?? BlitzProgress.inMemory(),
         putzbotProgress: putzbotProgress ?? PutzbotProgress.inMemory(),
         towerProgress: towerProgress ?? TowerProgress.inMemory(),
+        jackProgress: jackProgress ?? JackProgress.inMemory(),
         dictation: dictation ?? DictationStore.inMemory(),
       );
 
@@ -87,6 +91,7 @@ class PlayerData {
       blitzProgress: await BlitzProgress.load(prefix: prefix),
       putzbotProgress: await PutzbotProgress.load(prefix: prefix),
       towerProgress: await TowerProgress.load(prefix: prefix),
+      jackProgress: await JackProgress.load(prefix: prefix),
       dictation: await DictationStore.load(prefix: prefix),
     );
     data.traceProgress.name ??= profile.name;
@@ -106,6 +111,7 @@ class PlayerData {
   final BlitzProgress blitzProgress;
   final PutzbotProgress putzbotProgress;
   final TowerProgress towerProgress;
+  final JackProgress jackProgress;
   final DictationStore dictation;
 
   Listenable get listenable => Listenable.merge([
@@ -122,6 +128,7 @@ class PlayerData {
         blitzProgress,
         putzbotProgress,
         towerProgress,
+        jackProgress,
         dictation,
       ]);
 }
