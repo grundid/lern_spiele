@@ -2,11 +2,12 @@ import 'dart:math';
 import 'dart:ui';
 
 import '../bewegung/body.dart';
+import '../bewegung/move_progress.dart';
 
 /// Wie genau ein Hampelmann sein muss. Jedes Profil hat seine eigene Stufe.
 ///
 /// Hände in Rumpflängen über der Nase, Füße in Beinlängen auseinander.
-enum JackTier {
+enum JackTier implements MoveTier {
   beginner('Anfänger', 'Hände bis zum Kopf, Beine auseinander',
       hands: -0.1, open: 0.55, closed: 0.48),
   skilled('Geübt', 'Hände über den Kopf, Beine weit auseinander',
@@ -23,7 +24,9 @@ enum JackTier {
     this.lag,
   });
 
+  @override
   final String label;
+  @override
   final String rule;
   final double hands;
   final double open;

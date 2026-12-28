@@ -72,17 +72,19 @@ class JackPainter extends CustomPainter {
     final u = size.shortestSide / 100;
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(u);
-
     // In der Mitte der Bewegung ist das Kind in der Luft.
-    final air = sin(open * pi) * 5;
+    paintKid(canvas, open: open, lift: sin(open * pi) * 5);
+  }
+
+  /// Zeichnet das Kind um den Nullpunkt, der Boden liegt bei 45. [open] sind
+  /// Arme und Beine, [lift] ist die Sprunghöhe.
+  static void paintKid(Canvas canvas, {required double open, double lift = 0}) {
     canvas.drawOval(
       Rect.fromCenter(
-          center: const Offset(0, 45),
-          width: 34 + 26 * open - air * 2,
-          height: 5),
+          center: const Offset(0, 45), width: 34 + 26 * open - lift, height: 5),
       Paint()..color = const Color(0x33000000),
     );
-    canvas.translate(0, -air);
+    canvas.translate(0, -lift);
 
     Paint limb(Color c, double w) => Paint()
       ..color = c

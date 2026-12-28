@@ -266,7 +266,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(progress.tier, JackTier.skilled);
-      expect(find.text(JackTier.skilled.rule), findsOneWidget);
+      // Es geht gleich weiter, niemand muss zum Gerät.
+      expect(find.text('Stell dich ganz ins Bild'), findsOneWidget);
+      expect(source.running, isTrue);
     });
 
     testWidgets('ohne Kamera gibt es eine Erklärung', (tester) async {

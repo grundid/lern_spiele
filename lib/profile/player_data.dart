@@ -4,6 +4,7 @@ import '../blitzrechnen/blitz_progress.dart';
 import '../buchstaben/letter_progress.dart';
 import '../farbenlabor/lab_progress.dart';
 import '../diktat/dictation_store.dart';
+import '../balken/beam_progress.dart';
 import '../hampelmann/jack_progress.dart';
 import '../hochhaus/tower_progress.dart';
 import '../logic/progress_store.dart';
@@ -34,6 +35,7 @@ class PlayerData {
     required this.putzbotProgress,
     required this.towerProgress,
     required this.jackProgress,
+    required this.beamProgress,
     required this.dictation,
   });
 
@@ -53,6 +55,7 @@ class PlayerData {
     PutzbotProgress? putzbotProgress,
     TowerProgress? towerProgress,
     JackProgress? jackProgress,
+    BeamProgress? beamProgress,
     DictationStore? dictation,
   }) =>
       PlayerData(
@@ -70,6 +73,7 @@ class PlayerData {
         putzbotProgress: putzbotProgress ?? PutzbotProgress.inMemory(),
         towerProgress: towerProgress ?? TowerProgress.inMemory(),
         jackProgress: jackProgress ?? JackProgress.inMemory(),
+        beamProgress: beamProgress ?? BeamProgress.inMemory(),
         dictation: dictation ?? DictationStore.inMemory(),
       );
 
@@ -92,6 +96,7 @@ class PlayerData {
       putzbotProgress: await PutzbotProgress.load(prefix: prefix),
       towerProgress: await TowerProgress.load(prefix: prefix),
       jackProgress: await JackProgress.load(prefix: prefix),
+      beamProgress: await BeamProgress.load(prefix: prefix),
       dictation: await DictationStore.load(prefix: prefix),
     );
     data.traceProgress.name ??= profile.name;
@@ -112,6 +117,7 @@ class PlayerData {
   final PutzbotProgress putzbotProgress;
   final TowerProgress towerProgress;
   final JackProgress jackProgress;
+  final BeamProgress beamProgress;
   final DictationStore dictation;
 
   Listenable get listenable => Listenable.merge([
@@ -129,6 +135,7 @@ class PlayerData {
         putzbotProgress,
         towerProgress,
         jackProgress,
+        beamProgress,
         dictation,
       ]);
 }

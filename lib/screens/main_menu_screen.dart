@@ -43,6 +43,8 @@ import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
 import '../diktat/dictation_lists_screen.dart';
+import '../balken/beam_progress.dart';
+import '../balken/beam_select_screen.dart';
 import '../bewegung/body_source.dart';
 import '../hampelmann/jack_art.dart';
 import '../hampelmann/jack_progress.dart';
@@ -136,6 +138,7 @@ class MainMenuScreen extends StatelessWidget {
   PutzbotProgress get putzbotProgress => player.putzbotProgress;
   TowerProgress get towerProgress => player.towerProgress;
   JackProgress get jackProgress => player.jackProgress;
+  BeamProgress get beamProgress => player.beamProgress;
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -301,7 +304,7 @@ class MainMenuScreen extends StatelessWidget {
         open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
       ),
       // Bewegungsspiele brauchen die Körpererkennung von iPad und iPhone.
-      if (BodySource.supported)
+      if (BodySource.supported) ...[
         _GameEntry(
           category: _Category.movement,
           title: 'Hampelmann',
@@ -309,9 +312,20 @@ class MainMenuScreen extends StatelessWidget {
           art: const JackArt(),
           colors: const [Color(0xFFFFB74D), Color(0xFFB23A48)],
           stars: jackProgress.totalStars,
-          maxStars: JackProgress.maxStars,
+          maxStars: jackProgress.maxStars,
           open: () => JackSelectScreen(progress: jackProgress, sound: sound),
         ),
+        _GameEntry(
+          category: _Category.movement,
+          title: 'Balkenhüpfen',
+          description: 'Hüpf auf dem Band über die Holzbalken!',
+          art: const BeamArt(),
+          colors: const [Color(0xFF4DB6AC), Color(0xFF1D3F53)],
+          stars: beamProgress.totalStars,
+          maxStars: beamProgress.maxStars,
+          open: () => BeamSelectScreen(progress: beamProgress, sound: sound),
+        ),
+      ],
     ];
   }
 
