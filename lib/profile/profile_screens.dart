@@ -95,6 +95,40 @@ Widget _frame(
   );
 }
 
+/// Hochformat, unabhängig von der Tastatur.
+bool _portrait(BuildContext context) =>
+    MediaQuery.orientationOf(context) == Orientation.portrait;
+
+/// Eingaben [main] und Tierauswahl [side]: quer nebeneinander, hochkant
+/// untereinander.
+Widget _split(
+  BuildContext context,
+  double unit, {
+  required Widget main,
+  required Widget side,
+}) {
+  final portrait = _portrait(context);
+  return Padding(
+    padding: EdgeInsets.fromLTRB(
+        unit * 10, unit * (portrait ? 9 : 3), unit * 10, unit * 3),
+    child: portrait
+        ? Center(
+            child: SingleChildScrollView(
+              child: Column(children: [main, SizedBox(height: unit * 7), side]),
+            ),
+          )
+        : Row(
+            children: [
+              Expanded(
+                child: Center(child: SingleChildScrollView(child: main)),
+              ),
+              SizedBox(width: unit * 8),
+              FittedBox(fit: BoxFit.scaleDown, child: side),
+            ],
+          ),
+  );
+}
+
 // ===================================================================
 // Muster zeichnen
 // ===================================================================
@@ -191,61 +225,79 @@ class _PatternScreenState extends State<PatternScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final portrait = _portrait(context);
     return _frame(
       context,
-      builder: (unit) => Padding(
-        padding: EdgeInsets.all(unit * 4),
-        child: Row(
+      builder: (unit) {
+        final info = Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: portrait ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (widget.avatar != null)
-                    AvatarCircle(avatar: widget.avatar!, size: unit * 24)
-                  else if (widget.icon != null)
-                    Icon(widget.icon, size: unit * 20, color: _hintColor),
-                  SizedBox(height: unit * 4),
-                  Text(
-                    widget.title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: unit * 6.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                  SizedBox(height: unit * 3),
-                  SizedBox(
-                    height: unit * 12,
-                    child: Text(
-                      _message,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: unit * 3.8,
-                        fontWeight: FontWeight.bold,
-                        color: _error ? _errorColor : _hintColor,
-                      ),
-                    ),
-                  ),
-                ],
+            if (widget.avatar != null)
+              AvatarCircle(avatar: widget.avatar!, size: unit * 24)
+            else if (widget.icon != null)
+              Icon(widget.icon, size: unit * 20, color: _hintColor),
+            SizedBox(height: unit * 4),
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: unit * 6.5,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
               ),
             ),
-            SizedBox(width: unit * 4),
-            Container(
-              width: unit * 80,
-              height: unit * 80,
-              padding: EdgeInsets.all(unit * 3),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(unit * 6),
-                border: Border.all(color: Colors.white24, width: unit * 0.4),
+            SizedBox(height: unit * 3),
+            SizedBox(
+              height: unit * 12,
+              child: Text(
+                _message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: unit * 3.8,
+                  fontWeight: FontWeight.bold,
+                  color: _error ? _errorColor : _hintColor,
+                ),
               ),
-              child: PatternPad(onDone: _onDone),
             ),
           ],
-        ),
-      ),
+        );
+        final pad = Container(
+          width: unit * 80,
+          height: unit * 80,
+          padding: EdgeInsets.all(unit * 3),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(unit * 6),
+            border: Border.all(color: Colors.white24, width: unit * 0.4),
+          ),
+          child: PatternPad(onDone: _onDone),
+        );
+        return Padding(
+          padding: EdgeInsets.all(unit * 4),
+          child: portrait
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(width: unit * 80, child: info),
+                      ),
+                    ),
+                    SizedBox(height: unit * 2),
+                    pad,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: info),
+                    SizedBox(width: unit * 4),
+                    pad,
+                  ],
+                ),
+        );
+      },
     );
   }
 }
@@ -364,6 +416,8 @@ class ProfileSelectScreen extends StatelessWidget {
           padding: EdgeInsets.all(unit * 3),
           child: Column(
             children: [
+              // Hochkant liegen die Knöpfe sonst auf dem Titel.
+              if (_portrait(context)) SizedBox(height: unit * 8),
               Text(
                 'Lernspiele',
                 style: TextStyle(
@@ -570,95 +624,80 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   Widget build(BuildContext context) {
     return _frame(
       context,
-      builder: (unit) => Padding(
-        padding: EdgeInsets.fromLTRB(unit * 10, unit * 3, unit * 10, unit * 3),
-        child: Row(
+      builder: (unit) => _split(
+        context,
+        unit,
+        main: Column(
           children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      Text(
-                        'Neues Profil',
-                        style: TextStyle(
-                          fontSize: unit * 7,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                      SizedBox(height: unit * 3),
-                      AvatarCircle(avatar: _avatar, size: unit * 22),
-                      SizedBox(height: unit * 3),
-                      TextField(
-                        controller: _name,
-                        textAlign: TextAlign.center,
-                        textCapitalization: TextCapitalization.words,
-                        maxLength: traceNameMaxLength,
-                        style: TextStyle(
-                          fontSize: unit * 6,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Name',
-                          counterText: '',
-                          errorText:
-                              _taken ? 'Diesen Namen gibt es schon.' : null,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(traceNameAllowed),
-                        ],
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      SizedBox(height: unit * 4),
-                      FilledButton.icon(
-                        onPressed: _valid
-                            ? () =>
-                                Navigator.of(context).pop((_trimmed, _avatar))
-                            : null,
-                        icon: Icon(Icons.arrow_forward_rounded, size: unit * 5),
-                        label: Text(
-                          'Weiter zum Muster',
-                          style: TextStyle(
-                            fontSize: unit * 3.6,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: unit * 4,
-                            vertical: unit * 2.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+            Text(
+              'Neues Profil',
+              style: TextStyle(
+                fontSize: unit * 7,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+            SizedBox(height: unit * 3),
+            AvatarCircle(avatar: _avatar, size: unit * 22),
+            SizedBox(height: unit * 3),
+            TextField(
+              controller: _name,
+              textAlign: TextAlign.center,
+              textCapitalization: TextCapitalization.words,
+              maxLength: traceNameMaxLength,
+              style: TextStyle(
+                fontSize: unit * 6,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Name',
+                counterText: '',
+                errorText: _taken ? 'Diesen Namen gibt es schon.' : null,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(traceNameAllowed),
+              ],
+              onChanged: (_) => setState(() {}),
+            ),
+            SizedBox(height: unit * 4),
+            FilledButton.icon(
+              onPressed: _valid
+                  ? () => Navigator.of(context).pop((_trimmed, _avatar))
+                  : null,
+              icon: Icon(Icons.arrow_forward_rounded, size: unit * 5),
+              label: Text(
+                'Weiter zum Muster',
+                style: TextStyle(
+                  fontSize: unit * 3.6,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: unit * 4,
+                  vertical: unit * 2.5,
                 ),
               ),
             ),
-            SizedBox(width: unit * 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Wähle dein Tier',
-                    style: TextStyle(
-                      fontSize: unit * 4,
-                      fontWeight: FontWeight.bold,
-                      color: _hintColor,
-                    ),
-                  ),
-                  SizedBox(height: unit * 2),
-                  AvatarGrid(
-                    unit: unit,
-                    selected: _avatar,
-                    onSelect: (a) => setState(() => _avatar = a),
-                  ),
-                ],
+          ],
+        ),
+        side: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Wähle dein Tier',
+              style: TextStyle(
+                fontSize: unit * 4,
+                fontWeight: FontWeight.bold,
+                color: _hintColor,
               ),
+            ),
+            SizedBox(height: unit * 2),
+            AvatarGrid(
+              unit: unit,
+              selected: _avatar,
+              onSelect: (a) => setState(() => _avatar = a),
             ),
           ],
         ),
@@ -682,9 +721,14 @@ class AvatarGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: unit * (4 * 15.6 + 3 * 3),
+    // Auf dem iPad hochkant ist kein Platz für vier Reihen.
+    final size = MediaQuery.sizeOf(context);
+    final columns =
+        size.height > size.width && size.height < size.width * 1.7 ? 8 : 4;
+    final grid = SizedBox(
+      width: unit * (columns * 17 + (columns - 1) * 3),
       child: Wrap(
+        alignment: WrapAlignment.center,
         spacing: unit * 3,
         runSpacing: unit * 3,
         children: [
@@ -706,6 +750,7 @@ class AvatarGrid extends StatelessWidget {
         ],
       ),
     );
+    return columns == 4 ? grid : FittedBox(fit: BoxFit.scaleDown, child: grid);
   }
 }
 
@@ -727,70 +772,57 @@ class _AvatarPickScreenState extends State<AvatarPickScreen> {
   Widget build(BuildContext context) {
     return _frame(
       context,
-      builder: (unit) => Padding(
-        padding: EdgeInsets.fromLTRB(unit * 10, unit * 3, unit * 10, unit * 3),
-        child: Row(
+      builder: (unit) => _split(
+        context,
+        unit,
+        main: Column(
           children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      Text(
-                        widget.profile.name,
-                        style: TextStyle(
-                          fontSize: unit * 7,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                      SizedBox(height: unit * 3),
-                      AvatarCircle(avatar: _avatar, size: unit * 22),
-                      SizedBox(height: unit * 5),
-                      FilledButton.icon(
-                        onPressed: () => Navigator.of(context).pop(_avatar),
-                        icon: Icon(Icons.check_rounded, size: unit * 5),
-                        label: Text(
-                          'Fertig',
-                          style: TextStyle(
-                            fontSize: unit * 3.6,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: unit * 5,
-                            vertical: unit * 2.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+            Text(
+              widget.profile.name,
+              style: TextStyle(
+                fontSize: unit * 7,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+            SizedBox(height: unit * 3),
+            AvatarCircle(avatar: _avatar, size: unit * 22),
+            SizedBox(height: unit * 5),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(_avatar),
+              icon: Icon(Icons.check_rounded, size: unit * 5),
+              label: Text(
+                'Fertig',
+                style: TextStyle(
+                  fontSize: unit * 3.6,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: unit * 5,
+                  vertical: unit * 2.5,
                 ),
               ),
             ),
-            SizedBox(width: unit * 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Wähle dein Tier',
-                    style: TextStyle(
-                      fontSize: unit * 4,
-                      fontWeight: FontWeight.bold,
-                      color: _hintColor,
-                    ),
-                  ),
-                  SizedBox(height: unit * 2),
-                  AvatarGrid(
-                    unit: unit,
-                    selected: _avatar,
-                    onSelect: (a) => setState(() => _avatar = a),
-                  ),
-                ],
+          ],
+        ),
+        side: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Wähle dein Tier',
+              style: TextStyle(
+                fontSize: unit * 4,
+                fontWeight: FontWeight.bold,
+                color: _hintColor,
               ),
+            ),
+            SizedBox(height: unit * 2),
+            AvatarGrid(
+              unit: unit,
+              selected: _avatar,
+              onSelect: (a) => setState(() => _avatar = a),
             ),
           ],
         ),
@@ -878,6 +910,66 @@ class ParentScreen extends StatelessWidget {
     _tell(context, 'Das neue Eltern-Muster ist gespeichert.');
   }
 
+  /// Tier, Name und Knöpfe eines Profils; hochkant stehen die Knöpfe unter
+  /// dem Namen.
+  Widget _profileRow(BuildContext context, Profile p, double unit,
+      TextStyle buttonStyle, bool portrait) {
+    final name = Text(
+      p.name,
+      style: TextStyle(
+        fontSize: unit * (portrait ? 5.5 : 4.5),
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    );
+    final head = [
+      AvatarCircle(avatar: p.avatar, size: unit * 10),
+      SizedBox(width: unit * 3),
+      Expanded(flex: 2, child: name),
+    ];
+    final buttons = [
+      OutlinedButton.icon(
+        onPressed: () => changeAvatar(context, profiles, p),
+        icon: Icon(Icons.pets_rounded, size: unit * 4),
+        label: Text('Tier', style: buttonStyle),
+      ),
+      SizedBox(width: unit * 2),
+      OutlinedButton.icon(
+        onPressed: () => _newPattern(context, p),
+        icon: Icon(Icons.gesture_rounded, size: unit * 4),
+        label: Text('Neues Muster', style: buttonStyle),
+      ),
+      SizedBox(width: unit * 2),
+      OutlinedButton.icon(
+        onPressed: () => _delete(context, p),
+        style: OutlinedButton.styleFrom(foregroundColor: _errorColor),
+        icon: Icon(Icons.delete_outline_rounded, size: unit * 4),
+        label: Text('Löschen', style: buttonStyle),
+      ),
+    ];
+    if (!portrait) {
+      return Row(
+        children: [
+          ...head,
+          Flexible(
+            flex: 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(children: buttons),
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Row(children: head),
+        SizedBox(height: unit * 2),
+        FittedBox(fit: BoxFit.scaleDown, child: Row(children: buttons)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -889,8 +981,10 @@ class ParentScreen extends StatelessWidget {
             fontSize: unit * 3,
             fontWeight: FontWeight.bold,
           );
+          final portrait = _portrait(context);
+          final side = unit * (portrait ? 5 : 12);
           return Padding(
-            padding: EdgeInsets.fromLTRB(unit * 12, unit * 3, unit * 12, 0),
+            padding: EdgeInsets.fromLTRB(side, unit * 3, side, 0),
             child: Column(
               children: [
                 Text(
@@ -928,45 +1022,8 @@ class ParentScreen extends StatelessWidget {
                             color: Colors.white.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(unit * 3),
                           ),
-                          child: Row(
-                            children: [
-                              AvatarCircle(avatar: p.avatar, size: unit * 10),
-                              SizedBox(width: unit * 3),
-                              Expanded(
-                                child: Text(
-                                  p.name,
-                                  style: TextStyle(
-                                    fontSize: unit * 4.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () =>
-                                    changeAvatar(context, profiles, p),
-                                icon: Icon(Icons.pets_rounded, size: unit * 4),
-                                label: Text('Tier', style: buttonStyle),
-                              ),
-                              SizedBox(width: unit * 2),
-                              OutlinedButton.icon(
-                                onPressed: () => _newPattern(context, p),
-                                icon:
-                                    Icon(Icons.gesture_rounded, size: unit * 4),
-                                label: Text('Muster neu', style: buttonStyle),
-                              ),
-                              SizedBox(width: unit * 2),
-                              OutlinedButton.icon(
-                                onPressed: () => _delete(context, p),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: _errorColor,
-                                ),
-                                icon: Icon(Icons.delete_outline_rounded,
-                                    size: unit * 4),
-                                label: Text('Löschen', style: buttonStyle),
-                              ),
-                            ],
-                          ),
+                          child: _profileRow(
+                              context, p, unit, buttonStyle, portrait),
                         ),
                     ],
                   ),

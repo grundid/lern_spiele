@@ -222,4 +222,84 @@ void main() {
     expect(profiles.profiles, isEmpty);
     expect(find.text('Noch kein Profil angelegt.'), findsOneWidget);
   });
+
+  testWidgets('Eltern setzen Muster neu und löschen Profile, auch hochkant',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    for (final (size, ratio) in [
+      (const Size(2360, 1640), 2.0),
+      (const Size(1640, 2360), 2.0),
+      (const Size(1206, 2622), 3.0),
+      (const Size(2622, 1206), 3.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      final screen = Offset.zero & size / ratio;
+      void fits(Finder finder) {
+        expect(tester.takeException(), isNull, reason: '$size');
+        final r = tester.getRect(finder);
+        expect(screen.contains(r.topLeft) && screen.contains(r.bottomRight),
+            isTrue,
+            reason: '$size $finder $r');
+      }
+
+      final profiles = ProfileStore.inMemory()
+        ..setParentPattern(l)
+        ..addProfile(name: 'Maximilian', avatar: '🦊', pattern: z);
+      await tester.pumpWidget(LernspieleApp(
+        key: UniqueKey(),
+        profiles: profiles,
+        sound: SoundService.disabled(),
+      ));
+      if (screen.height > screen.width) {
+        expect(
+          tester
+              .getRect(find.text('Lernspiele'))
+              .overlaps(tester.getRect(find.text('Eltern'))),
+          isFalse,
+          reason: '$size',
+        );
+      }
+
+      Future<void> draw(List<int> pattern) async {
+        fits(find.byType(PatternPad));
+        await drawPattern(tester, pattern);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Eltern'));
+      await tester.pumpAndSettle();
+      await draw(l);
+
+      // Namensfeld beim Anlegen.
+      await tester.tap(find.text('Neues Profil'));
+      await tester.pumpAndSettle();
+      fits(find.byType(TextField));
+      expect(tester.getSize(find.byType(TextField)).width, greaterThan(100));
+      await tester.tap(find.byTooltip('Zurück'));
+      await tester.pumpAndSettle();
+
+      fits(find.text('Maximilian'));
+      fits(find.text('Neues Muster'));
+      fits(find.text('Löschen'));
+      await tester.tap(find.text('Neues Muster'));
+      await tester.pumpAndSettle();
+      await draw(l);
+      await draw(l);
+      expect(profiles.profiles.single.pattern, l, reason: '$size');
+
+      await tester.tap(find.text('Löschen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(profiles.profiles, hasLength(1));
+      await tester.tap(find.text('Löschen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+      await tester.pumpAndSettle();
+      expect(profiles.profiles, isEmpty, reason: '$size');
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+  });
 }
