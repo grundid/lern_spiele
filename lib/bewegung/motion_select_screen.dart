@@ -18,6 +18,10 @@ class MotionSelectScreen<T extends MoveTier> extends StatelessWidget {
     required this.progress,
     required this.sound,
     required this.openRound,
+    this.roundsTitle,
+    this.extra,
+    this.note = 'Stell das Gerät hochkant und fest hin. Geh dann so weit '
+        'zurück, dass du ganz im Bild bist.',
   });
 
   final String title;
@@ -26,6 +30,15 @@ class MotionSelectScreen<T extends MoveTier> extends StatelessWidget {
   final MoveProgress<T> progress;
   final SoundService sound;
   final Widget Function(int round) openRound;
+
+  /// Überschrift über den Runden.
+  final String? roundsTitle;
+
+  /// Steht unter den Runden.
+  final Widget? extra;
+
+  /// Wie das Gerät stehen soll.
+  final String note;
 
   static const _dark = Color(0xFF2B1830);
 
@@ -122,6 +135,18 @@ class MotionSelectScreen<T extends MoveTier> extends StatelessWidget {
           style: const TextStyle(fontSize: 22, color: Colors.white),
         ),
         const SizedBox(height: 20),
+        if (roundsTitle case final title?) ...[
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         Row(
           children: [
             for (final round in progress.roundsFor(tier)) ...[
@@ -132,11 +157,11 @@ class MotionSelectScreen<T extends MoveTier> extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        const Text(
-          'Stell das Gerät hochkant und fest hin. Geh dann so weit zurück, '
-          'dass du ganz im Bild bist.',
+        if (extra case final extra?) ...[extra, const SizedBox(height: 16)],
+        Text(
+          note,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 19, color: Colors.white70),
+          style: const TextStyle(fontSize: 19, color: Colors.white70),
         ),
         const SizedBox(height: 8),
         VoiceBar<T>(

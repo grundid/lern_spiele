@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../bewegung/floor_game.dart';
 import '../hampelmann/jack_art.dart';
 import 'beam_game.dart';
 
@@ -11,31 +12,9 @@ const beamBackground = LinearGradient(
   colors: [Color(0xFF2F6F73), Color(0xFF12283A)],
 );
 
-/// Wo das Band auf dem Bildschirm liegt. In der Tiefe zählt [z]: 1 ist bei
-/// den Füßen, kleiner ist näher am Betrachter.
-class BeltView {
-  const BeltView({
-    required this.center,
-    required this.feet,
-    required this.leg,
-  });
-
-  /// Mitte des Bandes und Höhe des Bodens unter den Füßen (Pixel).
-  final double center;
-  final double feet;
-
-  /// Beinlänge des Kindes auf dem Bildschirm.
-  final double leg;
-
-  /// Fluchtpunkt etwa auf Hüfthöhe, dort hängt meistens auch die Kamera.
-  double get _horizon => feet - leg * 1.15;
-
-  double y(double z) => _horizon + (feet - _horizon) / z;
+extension on FloorView {
+  /// Halbe Breite des Bandes.
   double half(double z) => leg * 0.8 / z;
-
-  /// Die Stelle, an der das Band unten aus dem Bild läuft.
-  double nearest(double height) =>
-      ((feet - _horizon) / (height - _horizon)).clamp(0.2, 0.9);
 }
 
 /// Band und Balken zur Spielzeit [time].
@@ -49,7 +28,7 @@ class BeltPainter extends CustomPainter {
     super.repaint,
   });
 
-  final BeltView view;
+  final FloorView view;
   final BeamTier tier;
   final List<Beam> beams;
   final double Function() time;
@@ -210,7 +189,7 @@ class BeamScenePainter extends CustomPainter {
     final side = size.shortestSide;
     final rect =
         Alignment.center.inscribe(Size.square(side), Offset.zero & size);
-    final view = BeltView(
+    final view = FloorView(
       center: rect.center.dx,
       feet: rect.top + side * 0.7,
       leg: side * 0.3,

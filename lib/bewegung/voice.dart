@@ -106,6 +106,7 @@ class MotionWish<T extends MoveTier> {
   static const _maxWords = 4;
 
   static const _numbers = {
+    3: 'drei',
     5: 'fünf',
     10: 'zehn',
     20: 'zwanzig',

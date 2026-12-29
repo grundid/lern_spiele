@@ -45,6 +45,9 @@ import '../zahlenjagd/hunt_screen.dart';
 import '../diktat/dictation_lists_screen.dart';
 import '../balken/beam_progress.dart';
 import '../balken/beam_select_screen.dart';
+import '../duell/duel_link.dart';
+import '../puck/puck_progress.dart';
+import '../puck/puck_select_screen.dart';
 import '../bewegung/body_source.dart';
 import '../hampelmann/jack_art.dart';
 import '../hampelmann/jack_progress.dart';
@@ -139,6 +142,14 @@ class MainMenuScreen extends StatelessWidget {
   TowerProgress get towerProgress => player.towerProgress;
   JackProgress get jackProgress => player.jackProgress;
   BeamProgress get beamProgress => player.beamProgress;
+  PuckProgress get puckProgress => player.puckProgress;
+
+  /// So erscheint der Spieler auf dem Gerät des Mitspielers.
+  DuelPlayer get _me {
+    final id = profile?.id;
+    final p = id == null ? null : profiles?.byId(id) ?? profile;
+    return DuelPlayer(p?.name ?? 'Dein Mitspieler', p?.avatar ?? '🐾');
+  }
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -324,6 +335,20 @@ class MainMenuScreen extends StatelessWidget {
           stars: beamProgress.totalStars,
           maxStars: beamProgress.maxStars,
           open: () => BeamSelectScreen(progress: beamProgress, sound: sound),
+        ),
+        _GameEntry(
+          category: _Category.movement,
+          title: 'Puck-Duell',
+          description: 'Zu zweit mit zwei Geräten: Spring auf den Puck!',
+          art: const PuckArt(),
+          colors: const [Color(0xFF64B5F6), Color(0xFF1F3568)],
+          stars: puckProgress.totalStars,
+          maxStars: puckProgress.maxStars,
+          open: () => PuckSelectScreen(
+            progress: puckProgress,
+            sound: sound,
+            me: _me,
+          ),
         ),
       ],
     ];

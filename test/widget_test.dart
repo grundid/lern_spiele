@@ -101,7 +101,8 @@ void main() {
     await openCategory(tester, 'Bewegung');
     expect(find.text('Hampelmann'), findsOneWidget);
     expect(find.text('Balkenhüpfen'), findsOneWidget);
-    expect(find.text('0 / 27'), findsNWidgets(2));
+    expect(find.text('Puck-Duell'), findsOneWidget);
+    expect(find.text('0 / 27'), findsNWidgets(3));
   },
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));

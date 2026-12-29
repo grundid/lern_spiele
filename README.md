@@ -34,6 +34,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Zahlenjagd** | Von 0 aus mit Plus-Sprüngen über die Hundertertafel zur Zielzahl | 9 Grundübungen + Masterlevel |
 | **Rechentresor** | Schriftlich addieren: Zahlenräder unter jeder Spalte auf die Summe drehen | 8 Level + Masterlevel |
 | **Blitzrechnen** | Kleines und großes Einmaleins im Schnelldurchlauf mit vier Antworten, auf Zeit | je 5 Level + Masterlevel |
+| **Puck-Duell** | Zu zweit mit zwei Geräten: vor der Kamera auf den Puck springen und ihn zurückspielen (nur iPad und iPhone) | 3 Stufen, bis 3, 5 oder 10 Punkte |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -202,6 +203,22 @@ Rückgängig und ein Zusatzglas als Hilfe.
 - Sterne nach Fehlern (auch abgelaufene Zeit): 0 = 3 Sterne, bis 5 = 2
   Sterne, sonst 1 Stern.
 
+### Puck-Duell
+
+- Zwei Geräte im selben WLAN: Ein Kind wählt die Punktzahl und zeigt einen
+  QR-Code, das andere tippt auf „Mitspielen“ und scannt ihn. Die Geräte
+  verbinden sich direkt, ohne Internet (`lib/duell/`, auch für weitere
+  Spiele zu zweit gedacht).
+- Jedes Kind sieht sich wie im Spiegel und den Puck auf sich zukommen.
+  Landet es rechtzeitig auf ihm, prallt er ab: je höher der Sprung, desto
+  schneller. Ein ausgestreckter Arm lenkt ihn nach links oder rechts.
+- Verpasst: Der Puck prallt an die Bande, Punkt für das andere Kind. Zu früh
+  gelandet: Er bleibt vor den Füßen liegen und startet beim nächsten Sprung
+  langsam.
+- Jedes Kind wählt seine eigene Stufe (Tempo, Genauigkeit, Zielkreis).
+- Das Gerät, auf das der Puck zufliegt, entscheidet allein über Treffer oder
+  Fehler. Verzögerungen im WLAN stören deshalb nicht.
+
 ## Starten
 
 ```bash
@@ -226,6 +243,9 @@ flutter test     # Logik- und Widget-Tests
 | `lib/zahlenjagd/` | Zahlenjagd |
 | `lib/rechentresor/` | Rechentresor |
 | `lib/blitzrechnen/` | Blitzrechnen |
+| `lib/bewegung/` | Grundlage der Bewegungsspiele: Kamera, Körperpunkte, Sprünge, Sprachsteuerung |
+| `lib/puck/` | Puck-Duell |
+| `lib/duell/` | Verbindung zweier Geräte im WLAN |
 | `lib/profile/` | Spielerprofile, Mustercode, Eltern-Bereich, Spielstände pro Profil |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |
 | `lib/widgets/` | gemeinsame Bedienelemente |
