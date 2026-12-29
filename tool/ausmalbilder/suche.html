@@ -1,0 +1,13 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Buchstabenblatt</title>
+<body><pre id="aus"></pre><script src="zeichnen.js"></script><script src="fisch.js"></script><script src="motive.js"></script><script src="blatt.js"></script><script>
+// Sucht für jedes Motiv die Lage der Muster mit den wenigsten zu kleinen Feldern.
+// Aufruf: suche.html#ABC/40  (Motive / Versuche)
+const [wer, n = 40] = decodeURIComponent(location.hash.slice(1)).split('/');
+for (const k of wer) {
+  const m = MOTIVE[k]; zeichneBild(m, []); const zahl = lageNr;
+  const wert = l => { const f = felder(zeichneBild(m, l)); return [f.klein.reduce((s, x) => s + 1 + x[4] / 1500, 0), f.klein.length, f.labels.length]; };
+  let best = m.lage || Array(zahl).fill(0), w = wert(best);
+  for (let i = 0; i < n && w[1]; i++) { const l = best.slice(); if (i % 4 === 0) l.forEach((_, j) => l[j] = Math.round(Math.random() * 100) / 100); else l[Math.floor(Math.random() * zahl)] = Math.round(Math.random() * 100) / 100; const v = wert(l); if (v[0] < w[0]) { w = v; best = l; } }
+  console.log('LAGE ' + k + ' ' + JSON.stringify(felder(zeichneBild(m, best)).klein) + ' ' + JSON.stringify(best) + ' klein=' + w[1] + ' felder=' + w[2] + ' ENDE');
+}
+</script></body></html>

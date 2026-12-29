@@ -85,6 +85,13 @@ class PuckShot {
             : v;
   }
 
+  /// Bei diesem Anteil des Weges trifft der Puck die Seite, sonst null.
+  double? get wallAt {
+    if (aim == 0) return null;
+    final s = (1 - from * aim) / _drift;
+    return s < 1 ? s : null;
+  }
+
   Map<String, Object?> toJson() => {'x': from, 'a': aim, 'p': power, 's': soft};
 
   /// Der Schuss aus Sicht des anderen Kindes: Beide stehen sich gegenüber,
@@ -159,6 +166,11 @@ class PuckGame {
   bool _stop = false;
   bool _offPlace = false;
   bool _late = false;
+  bool _wallHit = false;
+
+  /// So oft hintereinander ist das Kind zu früh vor den Puck gesprungen und
+  /// hat ihn nur gestoppt.
+  int stops = 0;
 
   bool get over => points >= goal || misses >= goal;
   bool get won => points > misses;
@@ -182,7 +194,7 @@ class PuckGame {
     _shot = shot;
     _since = now;
     phase = PuckPhase.coming;
-    _stop = _offPlace = _late = false;
+    _stop = _offPlace = _late = _wallHit = false;
   }
 
   /// Nach einer Pause kommt ein fliegender Puck wieder von vorn.
@@ -223,6 +235,8 @@ class PuckGame {
   PuckShot _shoot(Landing l, double x, double at, {required bool soft}) {
     phase = PuckPhase.away;
     _since = at;
+    _wallHit = false;
+    if (!soft) stops = 0;
     return _shot = PuckShot(
       from: x,
       aim: l.aim,
@@ -236,16 +250,32 @@ class PuckGame {
     if (phase != PuckPhase.coming || over) return null;
     if (_stop && now >= arrival) {
       _rest(now, wall: false);
+      stops++;
       return PuckResult.stopped;
     }
     if (now < _missAt) return null;
     misses++;
+    stops = 0;
     _rest(now, wall: true);
     return _offPlace
         ? PuckResult.wrongPlace
         : _late
             ? PuckResult.tooLate
             : PuckResult.missed;
+  }
+
+  /// Prallt der Puck gerade an der Seite ab? Einmal je Schuss wahr, und nur
+  /// auf dem Gerät, das ihn dabei zeigt.
+  bool hitsWall(double now) {
+    final at = _shot?.wallAt;
+    if (at == null || _wallHit) return false;
+    final s = (now - _since) / _travel;
+    final hit = switch (phase) {
+      PuckPhase.resting => false,
+      PuckPhase.away => at <= _own && s >= at,
+      PuckPhase.coming => at > _own && _own + (1 - _own) * s >= at,
+    };
+    return _wallHit = hit;
   }
 
   void _rest(double now, {required bool wall}) {

@@ -1,0 +1,16 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Buchstabenblatt</title>
+<style>
+@font-face{font-family:G;src:url(../../assets/fonts/Grundschrift-Regular.otf)}
+@font-face{font-family:P;src:url(../../assets/fonts/Grundschrift-Punkt.otf)}
+@page{size:A4;margin:0}body{margin:0}svg{display:block}
+.page{width:210mm;height:296.5mm;overflow:hidden;break-after:page}.page:last-child{break-after:auto}
+</style><body><script src="zeichnen.js"></script><script src="fisch.js"></script><script src="motive.js"></script><script src="blatt.js"></script><script>
+// Aufruf: blatt.html#A/EL/blatt  (Buchstabe / schon geübt / blatt|sw|bunt|bild)
+const [neu, geuebt = '', art = 'blatt'] = decodeURIComponent(location.hash.slice(1)).split('/');
+Promise.all(['10px G', '10px P'].map(f => document.fonts.load(f))).then(() => {
+  let o = '';
+  for (const b of neu) if (art === 'bild') { const R = zeichneBild(MOTIVE[b]), f = felder(R); console.log('FELDER ' + b + ' ' + f.labels.length + ' klein ' + JSON.stringify(f.klein)); o += `<svg width="930" height="715" viewBox="0 0 ${W} ${H}" style="float:left">${bildSvg(R, [], true, {}, f.klein)}${rahmen}</svg>`; }
+    else o += blattSvg(b, [...geuebt], art);
+  document.body.insertAdjacentHTML('beforeend', o);
+});
+</script></body></html>

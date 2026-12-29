@@ -64,6 +64,8 @@ class Player {
   final DuelPlayer me;
   final source = FakeBodySource();
   final progress = PuckProgress.inMemory();
+  final heard = <Sfx>[];
+  late final sound = SoundService.disabled()..onPlay = heard.add;
   bool jumps = false;
   bool there = true;
   double side = 0;
@@ -82,7 +84,7 @@ class Player {
         link: link,
         me: me,
         progress: progress,
-        sound: SoundService.disabled(),
+        sound: sound,
         source: source,
       );
 }
@@ -149,10 +151,20 @@ void main() {
     expect(mia.link.of('shot').first['s'], isTrue);
     expect(mia.link.of('shot').last['s'], isFalse);
 
+    expect(mia.heard, contains(Sfx.puckStart));
+    expect({Sfx.puckLow, Sfx.puckMid, Sfx.puckHigh}.any(ben.heard.contains),
+        isTrue);
+    // Hüpfer ohne Puck federn nur.
+    expect(ben.heard, contains(Sfx.hop));
+    expect(mia.heard, isNot(contains(Sfx.cheer)));
+
     // Ben bleibt stehen. Danach liegt der Puck bei ihm.
     ben.jumps = false;
     await play(tester, 7);
     expect(ben.link.of('miss'), hasLength(1));
+    expect(ben.heard.last, Sfx.puckBack);
+    expect(mia.heard.where((s) => s == Sfx.cheer), hasLength(1));
+    expect(ben.heard, isNot(contains(Sfx.cheer)));
     // Er bringt ihn dreimal ins Spiel, trifft aber sonst nie.
     for (var i = 0; i < 2; i++) {
       ben.jumps = true;
@@ -161,6 +173,7 @@ void main() {
       await play(tester, 10);
     }
     expect(find.text('Gewonnen!'), findsOneWidget);
+    expect(mia.heard.where((s) => s == Sfx.cheer), hasLength(3));
     expect(find.text('Du hast 3 zu 0 gewonnen!'), findsOneWidget);
     expect(find.text('Mia hat 3 zu 0 gewonnen.'), findsOneWidget);
     expect(mia.progress.starsFor(PuckTier.beginner, 3), 3);
@@ -193,6 +206,28 @@ void main() {
     ben.side = -1.2;
     await play(tester, 2.5);
     expect(ben.link.of('shot'), hasLength(1));
+  });
+
+  testWidgets('zweimal zu früh gesprungen: Das Publikum buht', (tester) async {
+    await open(tester);
+    await play(tester, 5);
+    for (final expected in [Sfx.aim, Sfx.boo]) {
+      ben.heard.clear();
+      mia.link.send({
+        't': 'shot',
+        'm': 1,
+        ...const PuckShot(from: 0).toJson(),
+      });
+      // Der Puck braucht 3,2 Sekunden, ein Sprung davor ist zu früh.
+      await play(tester, 2);
+      ben.jumps = true;
+      await play(tester, 0.6);
+      ben.jumps = false;
+      await play(tester, 1);
+      expect(ben.heard, contains(expected));
+      expect(ben.link.of('miss'), isEmpty);
+    }
+    expect(ben.heard, isNot(contains(Sfx.aim)));
   });
 
   testWidgets('ist ein Kind weg, wartet der Puck', (tester) async {

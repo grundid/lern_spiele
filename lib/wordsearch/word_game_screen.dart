@@ -21,6 +21,31 @@ const wordColors = [
   Color(0xFFA7FFEB),
 ];
 
+/// Feste Farben je Wort für die Hilfe „Farbige Wörter“: 20 verschiedene,
+/// so viele Wörter hat das größte Level.
+const helpColors = [
+  Color(0xFFFF6B6B),
+  Color(0xFF4FC3F7),
+  Color(0xFFFFEB3B),
+  Color(0xFF66BB6A),
+  Color(0xFFB388FF),
+  Color(0xFFFF9800),
+  Color(0xFFFF80C0),
+  Color(0xFF26C6B0),
+  Color(0xFFBC8F6F),
+  Color(0xFFC6E034),
+  Color(0xFFB0BEC5),
+  Color(0xFF7E9BE0),
+  Color(0xFFFFCC99),
+  Color(0xFFA5F0C5),
+  Color(0xFFE65CC8),
+  Color(0xFFD9C7FF),
+  Color(0xFFB5B04A),
+  Color(0xFFFFC1CC),
+  Color(0xFFE0C068),
+  Color(0xFFA7E8FF),
+];
+
 /// Hintergrund der Wortsuche (Menü und Spiel).
 const wordBackground = LinearGradient(
   begin: Alignment.topCenter,
@@ -143,6 +168,27 @@ class _WordGameScreenState extends State<WordGameScreen>
     );
   }
 
+  /// Farbe von Wort [i] der Liste: fest vergeben oder erst beim Finden.
+  Color? _wordColor(int i) {
+    if (widget.progress.colorWords) return helpColors[i % helpColors.length];
+    final word = _game.puzzle.placements[i].word;
+    for (final f in _game.found) {
+      if (f.placement.word == word) {
+        return wordColors[f.colorIndex % wordColors.length];
+      }
+    }
+    return null;
+  }
+
+  Widget _buildGrid(double size) => _WordGrid(
+        game: _game,
+        size: size,
+        pulse: _pulse,
+        colorOf: _wordColor,
+        markStarts: widget.progress.markStarts,
+        onDone: _onSelectionDone,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -181,11 +227,7 @@ class _WordGameScreenState extends State<WordGameScreen>
           children: [
             Expanded(child: _buildPanel(unit)),
             SizedBox(width: pad * 1.5),
-            _WordGrid(
-                game: _game,
-                size: gridSize,
-                pulse: _pulse,
-                onDone: _onSelectionDone),
+            _buildGrid(gridSize),
           ],
         ),
       );
@@ -197,11 +239,7 @@ class _WordGameScreenState extends State<WordGameScreen>
         children: [
           _buildHeader(unit),
           SizedBox(height: unit * 2),
-          _WordGrid(
-              game: _game,
-              size: gridSize,
-              pulse: _pulse,
-              onDone: _onSelectionDone),
+          _buildGrid(gridSize),
           SizedBox(height: unit * 2),
           Expanded(child: _buildWordList(unit)),
           _buildHintButton(unit),
@@ -260,19 +298,18 @@ class _WordGameScreenState extends State<WordGameScreen>
   }
 
   Widget _buildWordList(double unit) {
-    final foundBy = {for (final f in _game.found) f.placement.word: f};
+    final found = _game.foundWords;
     return SingleChildScrollView(
       child: Wrap(
         spacing: unit * 1.5,
         runSpacing: unit * 1.5,
         children: [
-          for (final p in _game.puzzle.placements)
+          for (final (i, p) in _game.puzzle.placements.indexed)
             _WordChip(
               word: p.word,
               unit: unit,
-              color: foundBy[p.word] == null
-                  ? null
-                  : wordColors[foundBy[p.word]!.colorIndex % wordColors.length],
+              color: _wordColor(i),
+              found: found.contains(p.word),
             ),
         ],
       ),
@@ -373,18 +410,24 @@ class _WordGameScreenState extends State<WordGameScreen>
 }
 
 class _WordChip extends StatelessWidget {
-  const _WordChip({required this.word, required this.unit, this.color});
+  const _WordChip({
+    required this.word,
+    required this.unit,
+    required this.found,
+    this.color,
+  });
 
   final String word;
   final double unit;
 
-  /// Farbe des gefundenen Worts, null = noch offen.
+  final bool found;
+
+  /// null = noch ohne Farbe.
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final found = color != null;
-    return AnimatedContainer(
+    final chip = AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       padding: EdgeInsets.symmetric(horizontal: unit * 2, vertical: unit * 0.8),
       decoration: BoxDecoration(
@@ -396,11 +439,17 @@ class _WordChip extends StatelessWidget {
         style: TextStyle(
           fontSize: unit * 3.4,
           fontWeight: FontWeight.bold,
-          color: found ? const Color(0xFF263238) : Colors.white,
+          color: color != null ? const Color(0xFF263238) : Colors.white,
           decoration: found ? TextDecoration.lineThrough : null,
           decorationThickness: 2.5,
         ),
       ),
+    );
+    // Gefundenes tritt zurück, damit die offenen Farben auffallen.
+    return AnimatedOpacity(
+      opacity: found ? 0.55 : 1,
+      duration: const Duration(milliseconds: 250),
+      child: chip,
     );
   }
 }
@@ -411,12 +460,20 @@ class _WordGrid extends StatefulWidget {
     required this.game,
     required this.size,
     required this.pulse,
+    required this.colorOf,
+    required this.markStarts,
     required this.onDone,
   });
 
   final WordGame game;
   final double size;
   final Animation<double> pulse;
+
+  /// Farbe des Wortes an dieser Stelle der Liste, null = noch keine.
+  final Color? Function(int index) colorOf;
+
+  /// Anfangsbuchstaben offener Wörter markieren.
+  final bool markStarts;
   final VoidCallback onDone;
 
   @override
@@ -498,18 +555,28 @@ class _WordGridState extends State<_WordGrid> {
       },
       child: CustomPaint(
         size: Size.square(widget.size),
-        painter: _GridPainter(game, widget.pulse),
+        painter: _GridPainter(
+          game,
+          widget.pulse,
+          widget.colorOf,
+          markStarts: widget.markStarts,
+        ),
       ),
     );
   }
 }
 
 class _GridPainter extends CustomPainter {
-  _GridPainter(this.game, this.pulse)
+  _GridPainter(this.game, this.pulse, this.colorOf, {required this.markStarts})
       : super(repaint: Listenable.merge([game, pulse]));
 
   final WordGame game;
   final Animation<double> pulse;
+  final Color? Function(int index) colorOf;
+  final bool markStarts;
+
+  /// Anfangsmarkierung, wenn die Wörter keine eigene Farbe haben.
+  static const _plainStart = Color(0xFFFFD54F);
 
   /// Gelayoutete Buchstaben, über Neuaufbauten hinweg wiederverwendet.
   static final Map<String, TextPainter> _letters = {};
@@ -537,8 +604,35 @@ class _GridPainter extends CustomPainter {
     for (final f in game.found) {
       capsule(
         f.cells,
-        wordColors[f.colorIndex % wordColors.length].withValues(alpha: 0.85),
+        colorOf(game.puzzle.placements.indexOf(f.placement))!
+            .withValues(alpha: 0.85),
       );
+    }
+
+    if (markStarts) {
+      final found = game.foundWords;
+      final starts = <Cell, List<Color>>{};
+      for (final (i, p) in game.puzzle.placements.indexed) {
+        if (found.contains(p.word)) continue;
+        (starts[p.start] ??= []).add(colorOf(i) ?? _plainStart);
+      }
+      for (final MapEntry(key: start, value: colors) in starts.entries) {
+        final circle =
+            Rect.fromCircle(center: center(start), radius: cell * 0.42);
+        // Beginnen hier mehrere Wörter, teilen sie sich den Kreis.
+        final sweep = 2 * pi / colors.length;
+        for (final (i, color) in colors.indexed) {
+          canvas.drawArc(
+              circle, pi / 2 + i * sweep, sweep, true, Paint()..color = color);
+        }
+        canvas.drawOval(
+          circle,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = cell * 0.05
+            ..color = const Color(0xFF263238),
+        );
+      }
     }
 
     final hint = game.hintCell;
@@ -582,5 +676,6 @@ class _GridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GridPainter old) => old.game != game;
+  bool shouldRepaint(_GridPainter old) =>
+      old.game != game || old.markStarts != markStarts;
 }

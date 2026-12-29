@@ -45,7 +45,7 @@ class WordLevelScreen extends StatelessWidget {
     final titleSize = unit * 7.5;
     final subtitleSize = unit * 3;
 
-    final headerHeight = titleSize * 1.25 + subtitleSize * 1.4 + unit * 3;
+    final headerHeight = titleSize * 1.25 + subtitleSize * 1.4 + unit * 13;
     final gridW = w - 2 * pad;
     final gridH = h - 2 * pad - headerHeight;
     final count = wordLevels.length;
@@ -88,7 +88,32 @@ class WordLevelScreen extends StatelessWidget {
                 'Finde alle Wörter im Buchstabenfeld!',
                 style: TextStyle(fontSize: subtitleSize, color: Colors.white70),
               ),
-              SizedBox(height: unit * 3),
+              SizedBox(height: unit * 1.5),
+              SizedBox(
+                height: unit * 7,
+                child: FittedBox(
+                  child: Row(
+                    children: [
+                      _HelpSwitch(
+                        label: 'Farbige Wörter',
+                        icon: Icons.palette_rounded,
+                        unit: unit,
+                        value: progress.colorWords,
+                        onChanged: (v) => progress.colorWords = v,
+                      ),
+                      SizedBox(width: unit * 3),
+                      _HelpSwitch(
+                        label: 'Anfangsbuchstaben zeigen',
+                        icon: Icons.my_location_rounded,
+                        unit: unit,
+                        value: progress.markStarts,
+                        onChanged: (v) => progress.markStarts = v,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(height: unit * 2),
               Expanded(
                 child: Center(
                   child: Wrap(
@@ -137,6 +162,65 @@ class WordLevelScreen extends StatelessWidget {
           child: AudioToggles(sound: sound, size: unit * 6),
         ),
       ],
+    );
+  }
+}
+
+/// Schalter für eine Hilfe, gilt für alle Level dieses Profils.
+class _HelpSwitch extends StatelessWidget {
+  const _HelpSwitch({
+    required this.label,
+    required this.icon,
+    required this.unit,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final IconData icon;
+  final double unit;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = value ? const Color(0xFF263238) : Colors.white;
+    return Semantics(
+      toggled: value,
+      child: Material(
+        color: value ? const Color(0xFFFFD54F) : Colors.white12,
+        borderRadius: BorderRadius.circular(unit * 3.5),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(unit * 3.5),
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding:
+                EdgeInsets.symmetric(horizontal: unit * 2.5, vertical: unit),
+            child: Row(
+              children: [
+                Icon(icon, size: unit * 4.5, color: color),
+                SizedBox(width: unit),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: unit * 3.2,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+                SizedBox(width: unit),
+                Icon(
+                  value
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: unit * 4.5,
+                  color: color,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

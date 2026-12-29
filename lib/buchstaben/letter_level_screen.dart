@@ -20,7 +20,7 @@ class LetterLevelScreen extends StatelessWidget {
     required this.openLevel,
     required this.sound,
     this.background = letterBackground,
-    this.extra,
+    this.extras = const [],
     this.extraSpan = 3,
   });
 
@@ -50,9 +50,9 @@ class LetterLevelScreen extends StatelessWidget {
   final SoundService sound;
   final Gradient background;
 
-  /// Zusätzliche Karte nach den Buchstaben (z. B. „Mein Name“), so breit
-  /// wie [extraSpan] Buchstabenkarten. Erhält Breite und Höhe.
-  final Widget Function(BuildContext context, Size size)? extra;
+  /// Zusätzliche Karten nach den Buchstaben (z. B. „Mein Name“), jede so
+  /// breit wie [extraSpan] Buchstabenkarten. Erhalten Breite und Höhe.
+  final List<Widget Function(BuildContext context, Size size)> extras;
   final int extraSpan;
 
   @override
@@ -84,13 +84,28 @@ class LetterLevelScreen extends StatelessWidget {
     final headerHeight = titleSize * 1.25 + subtitleSize * 1.4 + unit * 3;
     final gridW = w - 2 * pad;
     final gridH = h - 2 * pad - headerHeight;
-    final count = letterLevels.length + (extra == null ? 0 : extraSpan);
+    final count = letterLevels.length + extras.length * extraSpan;
+
+    // Eine breite Karte rutscht ganz in die nächste Zeile, wenn sie in der
+    // letzten nicht mehr passt.
+    int rowsFor(int cols) {
+      var rows = (letterLevels.length / cols).ceil();
+      var free = rows * cols - letterLevels.length;
+      for (var i = 0; i < extras.length; i++) {
+        if (free < extraSpan) {
+          rows++;
+          free = cols;
+        }
+        free -= extraSpan;
+      }
+      return rows;
+    }
 
     // Spaltenzahl wählen, bei der die (quadratischen) Karten am größten werden.
     var bestCols = 6;
     var size = 0.0;
-    for (var cols = 2; cols <= count; cols++) {
-      final rows = (count / cols).ceil();
+    for (var cols = extras.isEmpty ? 2 : extraSpan; cols <= count; cols++) {
+      final rows = rowsFor(cols);
       final cw = (gridW - gap * (cols - 1)) / cols;
       final ch = (gridH - gap * (rows - 1)) / rows;
       if (min(cw, ch) > size) {
@@ -138,8 +153,8 @@ class LetterLevelScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (extra != null)
-                          extra!(
+                        for (final extra in extras)
+                          extra(
                             context,
                             Size(
                                 extraSpan * size + (extraSpan - 1) * gap, size),

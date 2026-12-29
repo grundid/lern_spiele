@@ -701,8 +701,12 @@ class _TraceScreenState extends State<TraceScreen> {
     final unit = min(w, h) / 100;
     final pad = unit * 3;
     final landscape = w > h * 1.1;
-    final size =
+    var size =
         landscape ? min(h - 2 * pad, w * 0.62) : min(w - 2 * pad, h * 0.62);
+    // Hochkant auf dem iPad ist über dem Blatt wenig Platz: Dann rücken die
+    // Bedienelemente nebeneinander.
+    final compact = !landscape && h - 3 * pad - size < unit * 82;
+    if (compact) size = min(size, h - 3 * pad - unit * 40);
     _ensureSheet(size);
     final sheet = Listener(
       onPointerDown: _down,
@@ -743,14 +747,15 @@ class _TraceScreenState extends State<TraceScreen> {
               sheet,
             ])
           : Column(children: [
-              Expanded(child: _buildPanel(unit)),
+              Expanded(child: _buildPanel(unit, compact: compact)),
               SizedBox(height: pad),
               sheet,
             ]),
     );
   }
 
-  Widget _buildPanel(double unit) {
+  Widget _buildPanel(double unit, {bool compact = false}) {
+    final card = unit * (compact ? 13 : 20);
     BoxDecoration cardDecoration(bool active, bool done) => BoxDecoration(
           color: _paper,
           borderRadius: BorderRadius.circular(unit * 4),
@@ -766,16 +771,16 @@ class _TraceScreenState extends State<TraceScreen> {
       final active = step == _step && !_finished;
       final done = _stepsDone > step;
       return Container(
-        width: unit * 20,
-        height: unit * 20,
+        width: card,
+        height: card,
         decoration: cardDecoration(active, done),
         child: Stack(
           children: [
             Center(
               child: GrundLetter(
                 letter,
-                box: unit * 18,
-                fontSize: unit * 12,
+                box: card * 0.9,
+                fontSize: card * 0.6,
                 color: const Color(0xFF263238),
               ),
             ),
@@ -792,7 +797,7 @@ class _TraceScreenState extends State<TraceScreen> {
     }
 
     Widget nameCard() => Container(
-          height: unit * 20,
+          height: card,
           padding: EdgeInsets.symmetric(horizontal: unit * 3),
           decoration: cardDecoration(!_finished, _finished),
           child: Center(
@@ -801,7 +806,7 @@ class _TraceScreenState extends State<TraceScreen> {
               child: Text(
                 _name!,
                 style: grundschriftStyle(
-                  fontSize: unit * 12,
+                  fontSize: card * 0.6,
                   color: const Color(0xFF263238),
                 ),
               ),
@@ -823,101 +828,155 @@ class _TraceScreenState extends State<TraceScreen> {
             ),
           ),
           style: FilledButton.styleFrom(
-            minimumSize: Size(0, unit * 9),
+            minimumSize: Size(0, unit * (compact ? 6 : 9)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.symmetric(horizontal: unit * 2),
             backgroundColor: Colors.white24,
             foregroundColor: Colors.white,
           ),
         );
 
+    final back = IconButton(
+      tooltip: 'Zur Übersicht',
+      iconSize: unit * 6,
+      color: Colors.white70,
+      onPressed: () => Navigator.of(context).pop(),
+      icon: const Icon(Icons.arrow_back_rounded),
+    );
+    final title = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        _nameMode ? 'Mein Name' : 'Buchstabe ${level.upper}',
+        style: TextStyle(
+          fontSize: unit * 6,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+        ),
+      ),
+    );
+    final edit = IconButton(
+      tooltip: 'Namen ändern',
+      iconSize: unit * 5,
+      color: Colors.white70,
+      onPressed: _changeName,
+      icon: const Icon(Icons.edit_rounded),
+    );
+    // Fortschritt im aktuellen Schritt: ein Kreis je Feld bzw. Zeile.
+    final progress = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < _groupCount; i++)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: unit * 0.8),
+            child: Icon(
+              i < _groupsDone
+                  ? Icons.check_circle
+                  : Icons.radio_button_unchecked,
+              color: i < _groupsDone ? _inkDone : Colors.white54,
+              size: unit * (compact ? 5 : 6),
+            ),
+          ),
+      ],
+    );
+    final message = Text(
+      _message ??
+          (_stepDone
+              ? (_praise ?? 'Super!')
+              : 'Fang beim dicken Punkt an und fahre die Punkte nach.'),
+      textAlign: compact ? TextAlign.left : TextAlign.center,
+      style: TextStyle(
+        fontSize: unit * (compact ? 3.4 : 4),
+        fontWeight: FontWeight.bold,
+        color: _message != null
+            ? const Color(0xFFFFAB91)
+            : (_stepDone ? const Color(0xFFFFD54F) : Colors.white),
+      ),
+    );
+    final clear = button(Icons.cleaning_services_rounded, 'Löschen', _clear);
+    final listen = button(Icons.volume_up_rounded, 'Anhören', _announce);
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              back,
+              SizedBox(width: unit),
+              Expanded(child: title),
+              SizedBox(width: unit * 2),
+              if (_nameMode) ...[
+                edit,
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: unit * 40),
+                  child: nameCard(),
+                ),
+              ] else ...[
+                stepCard(0, level.upper),
+                SizedBox(width: unit * 2),
+                stepCard(1, level.lower),
+              ],
+            ],
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                progress,
+                SizedBox(width: unit * 2),
+                Expanded(child: message),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              SizedBox(width: unit * 56.5, child: _buildPalette(unit)),
+              SizedBox(width: unit * 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [clear, SizedBox(height: unit * 1.2), listen],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            IconButton(
-              tooltip: 'Zur Übersicht',
-              iconSize: unit * 6,
-              color: Colors.white70,
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
+            back,
             SizedBox(width: unit),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _nameMode ? 'Mein Name' : 'Buchstabe ${level.upper}',
-                  style: TextStyle(
-                    fontSize: unit * 6,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            if (_nameMode)
-              IconButton(
-                tooltip: 'Namen ändern',
-                iconSize: unit * 5,
-                color: Colors.white70,
-                onPressed: _changeName,
-                icon: const Icon(Icons.edit_rounded),
-              ),
+            Expanded(child: title),
+            if (_nameMode) edit,
           ],
         ),
         SizedBox(height: unit * 4),
         if (_nameMode)
           nameCard()
         else
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              stepCard(0, level.upper),
-              SizedBox(width: unit * 3),
-              stepCard(1, level.lower),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                stepCard(0, level.upper),
+                SizedBox(width: unit * 3),
+                stepCard(1, level.lower),
+              ],
+            ),
           ),
         SizedBox(height: unit * 4),
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Fortschritt im aktuellen Schritt: ein Kreis je Feld bzw. Zeile.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < _groupCount; i++)
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: unit * 0.8),
-                      child: Icon(
-                        i < _groupsDone
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        color: i < _groupsDone ? _inkDone : Colors.white54,
-                        size: unit * 6,
-                      ),
-                    ),
-                ],
-              ),
+              progress,
               SizedBox(height: unit * 3),
-              Flexible(
-                child: Text(
-                  _message ??
-                      (_stepDone
-                          ? (_praise ?? 'Super!')
-                          : 'Fang beim dicken Punkt an und fahre die Punkte nach.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: unit * 4,
-                    fontWeight: FontWeight.bold,
-                    color: _message != null
-                        ? const Color(0xFFFFAB91)
-                        : (_stepDone ? const Color(0xFFFFD54F) : Colors.white),
-                  ),
-                ),
-              ),
+              Flexible(child: message),
             ],
           ),
         ),
@@ -925,13 +984,9 @@ class _TraceScreenState extends State<TraceScreen> {
         SizedBox(height: unit * 3),
         Row(
           children: [
-            Expanded(
-              child: button(Icons.cleaning_services_rounded, 'Löschen', _clear),
-            ),
+            Expanded(child: clear),
             SizedBox(width: unit * 2),
-            Expanded(
-              child: button(Icons.volume_up_rounded, 'Anhören', _announce),
-            ),
+            Expanded(child: listen),
           ],
         ),
       ],

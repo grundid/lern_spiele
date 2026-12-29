@@ -19,13 +19,15 @@ void main() {
     expect(find.text('Was möchtest du spielen?'), findsOneWidget);
     // Die Kacheln zählen die Sterne aller Spiele der Kategorie zusammen.
     expect(find.text('0 / 153'), findsOneWidget);
-    expect(find.text('0 / 210'), findsOneWidget);
+    expect(find.text('0 / 324'), findsOneWidget);
     expect(find.text('0 / 375'), findsOneWidget);
     expect(find.text('Sternenflug'), findsNothing);
 
     await openCategory(tester, 'Buchstaben & Wörter');
     // Buchstabensuche und Nachspuren, dazu Wortsuche mit 12 Leveln.
     expect(find.text('0 / 87'), findsNWidgets(2));
+    // Silbenmemory: 38 Level.
+    expect(find.text('0 / 114'), findsOneWidget);
     expect(find.text('0 / 36'), findsOneWidget);
     expect(find.text('Sternenflug'), findsNothing);
     await tester.tap(find.byTooltip('Zum Hauptmenü'));

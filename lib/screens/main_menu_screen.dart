@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../ausmalen/coloring_screen.dart';
 import '../blitzrechnen/blitz_levels.dart';
 import '../blitzrechnen/blitz_progress.dart';
 import '../blitzrechnen/blitz_screen.dart';
@@ -55,6 +56,9 @@ import '../hampelmann/jack_select_screen.dart';
 import '../hochhaus/tower_level_screen.dart';
 import '../hochhaus/tower_progress.dart';
 import '../hochhaus/tower_puzzles.dart';
+import '../silben/syllable_level_screen.dart';
+import '../silben/syllable_levels.dart';
+import '../silben/syllable_progress.dart';
 import '../putzbot/putzbot_levels.dart';
 import '../putzbot/putzbot_progress.dart';
 import '../putzbot/putzbot_screen.dart';
@@ -142,6 +146,7 @@ class MainMenuScreen extends StatelessWidget {
   BlitzProgress get blitzProgress => player.blitzProgress;
   PutzbotProgress get putzbotProgress => player.putzbotProgress;
   TowerProgress get towerProgress => player.towerProgress;
+  SyllableProgress get syllableProgress => player.syllableProgress;
   JackProgress get jackProgress => player.jackProgress;
   BeamProgress get beamProgress => player.beamProgress;
   PuckProgress get puckProgress => player.puckProgress;
@@ -237,12 +242,30 @@ class MainMenuScreen extends StatelessWidget {
             progress: traceProgress,
             sound: sound,
           ),
-          extra: (context, size) => TraceNameCard(
-            size: size,
-            progress: traceProgress,
-            sound: sound,
-          ),
+          extras: [
+            (context, size) => TraceNameCard(
+                  size: size,
+                  progress: traceProgress,
+                  sound: sound,
+                ),
+            (context, size) => ColoringCard(
+                  size: size,
+                  progress: traceProgress,
+                  sound: sound,
+                ),
+          ],
         ),
+      ),
+      _GameEntry(
+        category: _Category.letters,
+        title: 'Silbenmemory',
+        description: 'Finde Silben, bau daraus Wörter und lies sie!',
+        art: const SyllableArt(),
+        colors: const [Color(0xFF9575CD), Color(0xFF2A1A5E)],
+        stars: syllableProgress.totalStars,
+        maxStars: syllableLevels.length * 3,
+        open: () =>
+            SyllableLevelScreen(progress: syllableProgress, sound: sound),
       ),
       _GameEntry(
         category: _Category.letters,

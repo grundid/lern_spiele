@@ -143,6 +143,53 @@ void main() {
       }
     });
 
+    test('jeder Seitenaufprall ist genau auf einem Gerät zu hören', () {
+      for (final from in [-0.9, -0.3, 0.0, 0.5, 0.8]) {
+        for (final aim in [-1, 0, 1]) {
+          final l = hop(0, aim: aim);
+          final mine = PuckGame(tier: PuckTier.skilled, goal: 3, serves: false)
+            ..receive(PuckShot(from: from), 0);
+          final at = mine.arrival;
+          final shot = mine.land(l, at, left: -2, right: 2)!;
+          final other = PuckGame(tier: PuckTier.pro, goal: 3, serves: false)
+            ..receive(PuckShot.fromOther(shot.toJson())!, 0);
+          var here = 0, there = 0;
+          for (var t = 0.0; t < 6; t += 1 / 60) {
+            if (mine.hitsWall(at + t)) here++;
+            if (t < other.arrival && other.hitsWall(t)) there++;
+          }
+          expect(here + there, shot.wallAt == null ? 0 : 1,
+              reason: 'von $from nach $aim');
+          if (shot.wallAt case final s?) {
+            expect(shot.x(s).abs(), closeTo(1, 1e-9));
+          }
+        }
+      }
+    });
+
+    test('zählt, wie oft das Kind nacheinander zu früh springt', () {
+      void early() {
+        game.receive(const PuckShot(from: 0), 0);
+        land(hop(game.arrival - 0.6));
+        expect(game.update(game.arrival + 0.01), PuckResult.stopped);
+      }
+
+      early();
+      expect(game.stops, 1);
+      // Den liegenden Puck ins Spiel bringen ändert daran nichts.
+      expect(land(hop(game.arrival + 5))!.soft, isTrue);
+      early();
+      expect(game.stops, 2);
+      // Ein guter Schuss schon.
+      game.receive(const PuckShot(from: 0), 0);
+      expect(land(hop(game.arrival))!.soft, isFalse);
+      expect(game.stops, 0);
+      early();
+      game.receive(const PuckShot(from: 0), 0);
+      game.update(game.arrival + 1);
+      expect(game.stops, 0);
+    });
+
     test('unsinnige Nachrichten werden abgelehnt', () {
       expect(PuckShot.fromOther({}), isNull);
       expect(PuckShot.fromOther({'x': 'a', 'a': 0, 'p': 0}), isNull);

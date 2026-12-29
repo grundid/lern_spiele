@@ -4,6 +4,21 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Ein angefangenes oder fertiges Ausmalbild.
+class SavedColoring {
+  const SavedColoring(this.signs, this.done, {this.finished = false});
+
+  /// Zeichen je Farbe, z. B. „rot“ → „M“.
+  final Map<String, String> signs;
+
+  /// Nummern der Buchstaben, deren Feld schon ausgemalt ist; leer, wenn
+  /// das Bild nicht angefangen oder ganz fertig ist.
+  final Set<int> done;
+
+  /// Wurde das Bild schon einmal fertig ausgemalt?
+  final bool finished;
+}
+
 /// Fortschritt beim Nachspuren: Sterne pro Level. Alle Level sind von
 /// Anfang an offen – jeder Buchstabe ist ein eigenes Lernziel.
 class TraceProgress extends ChangeNotifier {
@@ -23,6 +38,7 @@ class TraceProgress extends ChangeNotifier {
   final Map<int, int> _stars = {};
   int _penColor = 0;
   String? _name;
+  final Map<String, SavedColoring> _colorings = {};
 
   static Future<TraceProgress> load({String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -51,6 +67,14 @@ class TraceProgress extends ChangeNotifier {
     _save();
   }
 
+  /// Stand des Ausmalbildes zu einem Großbuchstaben (oder `null`).
+  SavedColoring? coloringFor(String letter) => _colorings[letter];
+
+  void saveColoring(String letter, SavedColoring coloring) {
+    _colorings[letter] = coloring;
+    _save();
+  }
+
   void completeLevel(int level, int stars) {
     _stars[level] = max(stars, _stars[level] ?? 0);
     _save();
@@ -65,6 +89,14 @@ class TraceProgress extends ChangeNotifier {
           .forEach((k, v) => _stars[int.parse(k)] = v as int);
       _penColor = json['pen'] as int? ?? 0;
       _name = json['name'] as String?;
+      (json['coloring'] as Map<String, dynamic>? ?? const {}).forEach((k, v) {
+        final c = v as Map<String, dynamic>;
+        _colorings[k] = SavedColoring(
+          (c['signs'] as Map<String, dynamic>).cast<String, String>(),
+          (c['done'] as List<dynamic>).cast<int>().toSet(),
+          finished: c['finished'] as bool? ?? false,
+        );
+      });
     } catch (_) {
       // Beschädigte Daten ignorieren.
     }
@@ -77,6 +109,15 @@ class TraceProgress extends ChangeNotifier {
         'stars': _stars.map((k, v) => MapEntry('$k', v)),
         'pen': _penColor,
         if (_name != null) 'name': _name,
+        if (_colorings.isNotEmpty)
+          'coloring': {
+            for (final MapEntry(:key, value: c) in _colorings.entries)
+              key: {
+                'signs': c.signs,
+                'done': c.done.toList(),
+                if (c.finished) 'finished': true,
+              },
+          },
       }),
     );
     notifyListeners();
