@@ -7,6 +7,7 @@ import '../diktat/dictation_store.dart';
 import '../balken/beam_progress.dart';
 import '../hampelmann/jack_progress.dart';
 import '../hochhaus/tower_progress.dart';
+import '../silben/syllable_progress.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/magnet_progress.dart';
 import '../nachspuren/trace_progress.dart';
@@ -34,6 +35,7 @@ class PlayerData {
     required this.blitzProgress,
     required this.putzbotProgress,
     required this.towerProgress,
+    required this.syllableProgress,
     required this.jackProgress,
     required this.beamProgress,
     required this.dictation,
@@ -54,6 +56,7 @@ class PlayerData {
     BlitzProgress? blitzProgress,
     PutzbotProgress? putzbotProgress,
     TowerProgress? towerProgress,
+    SyllableProgress? syllableProgress,
     JackProgress? jackProgress,
     BeamProgress? beamProgress,
     DictationStore? dictation,
@@ -72,6 +75,7 @@ class PlayerData {
         blitzProgress: blitzProgress ?? BlitzProgress.inMemory(),
         putzbotProgress: putzbotProgress ?? PutzbotProgress.inMemory(),
         towerProgress: towerProgress ?? TowerProgress.inMemory(),
+        syllableProgress: syllableProgress ?? SyllableProgress.inMemory(),
         jackProgress: jackProgress ?? JackProgress.inMemory(),
         beamProgress: beamProgress ?? BeamProgress.inMemory(),
         dictation: dictation ?? DictationStore.inMemory(),
@@ -95,6 +99,7 @@ class PlayerData {
       blitzProgress: await BlitzProgress.load(prefix: prefix),
       putzbotProgress: await PutzbotProgress.load(prefix: prefix),
       towerProgress: await TowerProgress.load(prefix: prefix),
+      syllableProgress: await SyllableProgress.load(prefix: prefix),
       jackProgress: await JackProgress.load(prefix: prefix),
       beamProgress: await BeamProgress.load(prefix: prefix),
       dictation: await DictationStore.load(prefix: prefix),
@@ -116,6 +121,7 @@ class PlayerData {
   final BlitzProgress blitzProgress;
   final PutzbotProgress putzbotProgress;
   final TowerProgress towerProgress;
+  final SyllableProgress syllableProgress;
   final JackProgress jackProgress;
   final BeamProgress beamProgress;
   final DictationStore dictation;
@@ -134,6 +140,7 @@ class PlayerData {
         blitzProgress,
         putzbotProgress,
         towerProgress,
+        syllableProgress,
         jackProgress,
         beamProgress,
         dictation,
