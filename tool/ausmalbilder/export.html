@@ -1,0 +1,15 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Export für die App</title>
+<body><script src="zeichnen.js"></script><script src="fisch.js"></script><script src="motive.js"></script><script src="blatt.js"></script><script>
+// Schreibt alle Bilder mit den Buchstabenplätzen als JSON in die Seite.
+// Wird von export_app.py aufgerufen.
+const aus = {};
+for (const [k, m] of Object.entries(MOTIVE)) {
+  const R = zeichneBild(m), { labels } = felder(R);
+  aus[k] = {
+    wort: m.wort,
+    teile: R.map(r => ({ f: r.linie ? null : r.farbe || r.fill, l: r.linie || (r.dünn ? 0 : 7), d: r.ds, c: r.clip })),
+    felder: labels.map(l => [Math.round(l.x), Math.round(l.y), Math.round(l.s), l.farbe]),
+  };
+}
+const p = document.createElement('pre'); p.id = 'aus'; p.textContent = JSON.stringify({ breite: W, hoehe: H, palette: PALETTE, bilder: aus }); document.body.append(p);
+</script></body></html>

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../ausmalen/coloring_screen.dart';
 import '../blitzrechnen/blitz_levels.dart';
 import '../blitzrechnen/blitz_progress.dart';
 import '../blitzrechnen/blitz_screen.dart';
@@ -241,11 +242,18 @@ class MainMenuScreen extends StatelessWidget {
             progress: traceProgress,
             sound: sound,
           ),
-          extra: (context, size) => TraceNameCard(
-            size: size,
-            progress: traceProgress,
-            sound: sound,
-          ),
+          extras: [
+            (context, size) => TraceNameCard(
+                  size: size,
+                  progress: traceProgress,
+                  sound: sound,
+                ),
+            (context, size) => ColoringCard(
+                  size: size,
+                  progress: traceProgress,
+                  sound: sound,
+                ),
+          ],
         ),
       ),
       _GameEntry(
