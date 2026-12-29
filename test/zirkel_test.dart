@@ -23,7 +23,7 @@ const _plan = CircuitPlan(
   rest: 10,
   steps: [
     CircuitStep(Exercise.squat, 10),
-    CircuitStep(Exercise.plank, 20),
+    CircuitStep(Exercise.knees, 20),
   ],
 );
 
@@ -90,11 +90,40 @@ void main() {
       }
     });
 
+    test('aus dem alten Unterarmstütz wird die Windmühle', () {
+      final plan = CircuitPlan.parse(const CircuitPlanCode({
+        'id': 'alt',
+        'n': 'Alt',
+        'r': 1,
+        'p': 10,
+        's': [
+          ['plank', 45],
+          ['squat', 8],
+        ],
+      }).code);
+      expect(plan?.steps, const [
+        CircuitStep(Exercise.windmill, 10),
+        CircuitStep(Exercise.squat, 8),
+      ]);
+      // Im Protokoll fällt er weg, das Training bleibt.
+      final entry = CircuitEntry.fromJson(const {
+        't': '2026-12-28T10:00:00',
+        'n': 'Alt',
+        'd': 60,
+        'c': true,
+        's': [
+          ['plank', 45],
+          ['squat', 8],
+        ],
+      });
+      expect(entry.sets, const [CircuitStep(Exercise.squat, 8)]);
+    });
+
     test('Leichter macht weniger, am Ende geht es nicht weiter', () {
       expect(Exercise.squat.lighter(10), 6);
       expect(Exercise.squat.lighter(4), 3);
       expect(Exercise.squat.lighter(3), isNull);
-      expect(Exercise.plank.lighter(20), 10);
+      expect(Exercise.knees.lighter(20), 10);
     });
   });
 
@@ -107,17 +136,17 @@ void main() {
         store.record(_entry(DateTime(2026, 12, i + 1), [
           CircuitStep(Exercise.squat, 10 + i),
           const CircuitStep(Exercise.squat, 5),
-          if (i == 0) const CircuitStep(Exercise.plank, 7),
+          if (i == 0) const CircuitStep(Exercise.knees, 7),
         ]));
       }
       final again = await CircuitStore.load(prefix: 'p1_');
       expect(again.plans.single.sameAs(_plan), isTrue);
       expect(again.starsFor(Exercise.squat), 2);
-      expect(again.starsFor(Exercise.plank), 1);
+      expect(again.starsFor(Exercise.knees), 1);
       expect(again.totalStars, 3);
       expect(again.maxStars, 30);
       expect(again.best(Exercise.squat), 14);
-      expect(again.best(Exercise.plank), 7);
+      expect(again.best(Exercise.knees), 7);
       expect(again.log.first.start, DateTime(2026, 12, 5));
       expect(again.log.first.totals, {Exercise.squat: 19});
       expect((await CircuitStore.load(prefix: 'p2_')).log, isEmpty);
@@ -185,7 +214,7 @@ void main() {
       expect(said.last, 'Sag weiter, wenn du fertig bist.');
       s.next();
       expect(s.phase, CircuitPhase.rest);
-      expect(said.last, contains('Als Nächstes: 20 Sekunden Unterarmstütz'));
+      expect(said.last, contains('Als Nächstes: 20 Sekunden Kniehebelauf'));
       s.tick(10.05);
       s.tick(10.1);
       expect(said.last, 'Halbzeit!');
@@ -251,7 +280,7 @@ void main() {
         ..next()
         ..tick(12.5)
         ..next();
-      expect(s.results.single, const CircuitStep(Exercise.plank, 12));
+      expect(s.results.single, const CircuitStep(Exercise.knees, 12));
       s
         ..skip()
         ..next()
@@ -437,7 +466,7 @@ void main() {
       expect(entry.complete, isTrue);
       expect(entry.sets, const [
         CircuitStep(Exercise.squat, 6),
-        CircuitStep(Exercise.plank, 20),
+        CircuitStep(Exercise.knees, 20),
       ]);
       await say(tester, 'nochmal');
       expect(find.text('Mach dich bereit!'), findsOneWidget);

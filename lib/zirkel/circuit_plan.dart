@@ -15,6 +15,11 @@ class CircuitStep {
   /// Null bei Übungen, die diese Version nicht kennt.
   static CircuitStep? fromJson(Object? json) {
     if (json case [final String name, final int amount]) {
+      // Den Unterarmstütz gibt es nicht mehr; statt seiner Sekunden gilt der
+      // Vorschlag der neuen Übung.
+      if (name == 'plank') {
+        return CircuitStep(Exercise.windmill, Exercise.windmill.start);
+      }
       final exercise = Exercise.byName(name);
       if (exercise != null && exercise.allows(amount)) {
         return CircuitStep(exercise, amount);
@@ -174,7 +179,7 @@ const circuitTemplates = [
       CircuitStep(Exercise.jack, 15),
       CircuitStep(Exercise.squat, 10),
       CircuitStep(Exercise.pushup, 5),
-      CircuitStep(Exercise.plank, 20),
+      CircuitStep(Exercise.windmill, 10),
       CircuitStep(Exercise.bridge, 10),
     ],
   ),

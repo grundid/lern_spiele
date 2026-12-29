@@ -45,14 +45,15 @@ enum Exercise {
     hint: 'Lauf auf der Stelle und zieh die Knie hoch bis zum Bauch.',
     easier: 'Geh auf der Stelle, statt zu laufen.',
   ),
-  plank(
-    'Unterarmstütz',
-    Unit.seconds,
-    start: 20,
-    pace: 1,
-    hint: 'Stütz dich auf Unterarme und Zehen. Bauch fest, der Po bleibt '
-        'unten.',
-    easier: 'Stell die Knie auf den Boden.',
+  windmill(
+    'Windmühle',
+    Unit.reps,
+    start: 10,
+    pace: 2.5,
+    hint: 'Stell dich breit hin und streck die Arme zur Seite. Beug dich vor '
+        'und tipp mit der rechten Hand an den linken Fuß. Dann hoch, und die '
+        'andere Seite ist dran.',
+    easier: 'Tipp nur bis zum Knie oder Schienbein.',
   ),
   lunge(
     'Ausfallschritte',

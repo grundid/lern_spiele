@@ -66,6 +66,7 @@ class _Move {
     this.period,
     this.keys, {
     this.front = false,
+    this.twist = false,
     this.width = 0.9,
     this.height = 1.2,
     this.mat = false,
@@ -78,6 +79,9 @@ class _Move {
   /// Zeitpunkte (0 bis 1) und Haltungen; danach geht es zur ersten zurück.
   final List<(double, Pose)> keys;
   final bool front;
+
+  /// Von vorn: Die Schultern drehen sich mit den ausgestreckten Armen.
+  final bool twist;
 
   /// Platz, den die Bewegung braucht.
   final double width, height;
@@ -107,7 +111,7 @@ _Move _moveOf(Exercise e) => switch (e) {
       Exercise.squat => _squat,
       Exercise.pushup => _pushup,
       Exercise.knees => _knees,
-      Exercise.plank => _plank,
+      Exercise.windmill => _windmill,
       Exercise.lunge => _lunge,
       Exercise.bug => _bug,
       Exercise.bridge => _bridge,
@@ -228,31 +232,32 @@ final _knees = _Move(800, [
   (.75, _kneeMid),
 ]);
 
-const _plank = _Move(3600, width: 1.3, height: .72, mat: true, [
-  (
-    0,
-    Pose(
-      hip: Offset(.05, .15),
-      neck: Offset(.35, .19),
-      head: Offset(.47, .23),
-      handA: Offset(.49, .035),
-      handB: Offset(.52, .035),
-      footA: Offset(-.415, .08),
-      footB: Offset(-.415, .08),
-    )
-  ),
-  (
-    .5,
-    Pose(
-      hip: Offset(.05, .165),
-      neck: Offset(.35, .20),
-      head: Offset(.47, .245),
-      handA: Offset(.49, .035),
-      handB: Offset(.52, .035),
-      footA: Offset(-.415, .08),
-      footB: Offset(-.415, .08),
-    )
-  ),
+const _windmillUp = Pose(
+  hip: Offset(0, .45),
+  neck: Offset(0, .76),
+  head: Offset(0, .89),
+  handA: Offset(-.385, .755),
+  handB: Offset(.385, .755),
+  footA: Offset(-.24, .03),
+  footB: Offset(.24, .03),
+);
+// Links im Bild ist die rechte Hand; sie geht zum linken Fuß.
+const _windmillDown = Pose(
+  hip: Offset(-.03, .45),
+  neck: Offset(.17, .39),
+  head: Offset(.30, .38),
+  handA: Offset(.25, .06),
+  handB: Offset(.15, .75),
+  footA: Offset(-.24, .03),
+  footB: Offset(.24, .03),
+);
+final _windmill = _Move(4800, front: true, twist: true, width: 1, still: .25, [
+  (0, _windmillUp),
+  (.2, _windmillDown),
+  (.3, _windmillDown),
+  (.5, _windmillUp),
+  (.7, _windmillDown.mirrored),
+  (.8, _windmillDown.mirrored),
 ]);
 
 const _lungeStand = Pose(
@@ -474,7 +479,7 @@ class FigurePainter extends CustomPainter {
         size.width / 2, size.height / 2 + (move.height / 2 - .06) * scale);
     canvas.scale(scale);
     _ground(canvas, move, pose);
-    move.front ? _front(canvas, pose) : _side(canvas, pose);
+    move.front ? _front(canvas, pose, move.twist) : _side(canvas, pose);
     canvas.restore();
   }
 
@@ -583,32 +588,55 @@ class FigurePainter extends CustomPainter {
     // Von der Seite sieht man nur den vorderen Mundwinkel lächeln.
     final mouth = [
       at + ahead * .034 - up * .026,
-      at + ahead * .05 - up * .044,
-      at + ahead * .074 - up * .042,
+      at + ahead * .05 - up * .056,
+      at + ahead * .076 - up * .038,
     ];
-    _line(canvas, mouth[0], mouth[1], _dark, .01);
-    _line(canvas, mouth[1], mouth[2], _dark, .01);
+    final [start, low, end] = [for (final m in mouth) _c(m)];
+    canvas.drawPath(
+      Path()
+        ..moveTo(start.dx, start.dy)
+        ..quadraticBezierTo(low.dx, low.dy, end.dx, end.dy),
+      Paint()
+        ..color = _dark
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = .01,
+    );
   }
 
-  void _front(Canvas canvas, Pose p) {
+  void _front(Canvas canvas, Pose p, bool twist) {
     for (final (s, foot) in [(-1.0, p.footA), (1.0, p.footB)]) {
       _drawLeg(canvas, p.hip + Offset(s * .05, 0), foot, s, toeX: s * .035);
     }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(
-            p.hip.dx - .1, -p.neck.dy - .035, p.hip.dx + .1, -p.hip.dy + .035),
-        const Radius.circular(.06),
-      ),
+    final reach = p.handB - p.handA;
+    final across = twist ? reach / reach.distance : const Offset(1, 0);
+    final down = Offset(across.dy, -across.dx);
+    // Rumpf zwischen Hüfte und Schultern mit runden Ecken.
+    final corners = [
+      p.hip + const Offset(-.045, .02),
+      p.neck - across * .045 + down * .02,
+      p.neck + across * .045 + down * .02,
+      p.hip + const Offset(.045, .02),
+    ];
+    canvas.drawPath(
+      Path()..addPolygon([for (final c in corners) _c(c)], true),
       Paint()..color = _shirt,
     );
+    for (var i = 0; i < 4; i++) {
+      _line(canvas, corners[i], corners[(i + 1) % 4], _shirt, .11);
+    }
     for (final (s, hand) in [(-1.0, p.handA), (1.0, p.handB)]) {
       // Hängende Arme beugen nach außen, erhobene auch.
-      final shoulder = p.neck + Offset(s * .085, -.015);
+      final shoulder = p.neck + across * (s * .085) + down * .015;
       _drawArm(canvas, shoulder, hand, hand.dy < shoulder.dy ? s : -s);
     }
     final paint = Paint()..color = _dark;
-    final h = _c(p.head);
+    // Der Kopf neigt sich mit dem Hals.
+    final neck = p.head - p.neck;
+    canvas.save();
+    canvas.translate(p.head.dx, -p.head.dy);
+    canvas.rotate(atan2(neck.dx, neck.dy));
+    const h = Offset.zero;
     canvas.drawCircle(h + const Offset(0, -.018), .095, paint);
     canvas.drawCircle(h + const Offset(0, .01), .084, Paint()..color = _skin);
     canvas.drawCircle(h + const Offset(-.03, 0), .011, paint);
@@ -625,6 +653,7 @@ class FigurePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeWidth = .01,
     );
+    canvas.restore();
   }
 
   @override
