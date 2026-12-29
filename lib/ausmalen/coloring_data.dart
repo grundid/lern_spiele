@@ -163,6 +163,15 @@ class ColoringPicture {
     return names;
   }();
 
+  /// Der wievielte Buchstabe seiner Farbe ist [spots]`[i]`?
+  late final List<int> spotNumbers = () {
+    final count = <String, int>{};
+    return [
+      for (final s in spots)
+        count.update(s.color, (n) => n + 1, ifAbsent: () => 0),
+    ];
+  }();
+
   /// Gibt es Felder, die weiß bleiben (z. B. Wolken)?
   late final bool hasWhite =
       parts.any((p) => p.fill == 0xFFFFFFFF && p.line > 0);
@@ -309,6 +318,21 @@ List<String> pickHelpers(
     count += signsOf(l).length;
   }
   return helpers;
+}
+
+/// Der Buchstabe an der Stelle [spot]; bei „Oo“ abwechselnd groß und klein.
+String spotLetter(
+    ColoringPicture picture, Map<String, String> signs, int spot) {
+  final sign = signs[picture.spots[spot].color]!;
+  return sign[picture.spotNumbers[spot] % sign.length];
+}
+
+/// So wird ein Zeichen vorgelesen: „großes Emm“, „kleines Emm“ oder, wenn
+/// beide gleich aussehen, einfach „O“.
+String spokenSign(String sign) {
+  final name = letterNames[sign[0].toLowerCase()]!;
+  if (sameUpperLower.contains(sign[0].toUpperCase())) return name;
+  return sign == sign.toUpperCase() ? 'großes $name' : 'kleines $name';
 }
 
 /// Ordnet den Farben des Bildes ihre Zeichen zu; die häufigste Farbe bekommt

@@ -29,25 +29,33 @@ const _grey = 0xFF777777;
 const sheetSize = Size(210, 297);
 
 /// Zeichnet das Bild. Ohne [signs] wird es ausgemalt, sonst stehen die
-/// Buchstaben in den weißen Feldern.
+/// Buchstaben in den weißen Feldern. [fillOf] ersetzt die Farben der Teile
+/// (nach Nummer), [outline] die der Linien.
 void drawPicture(
   SheetSurface s,
   ColoringData data,
   ColoringPicture picture, {
   Map<String, String>? signs,
+  int Function(int part)? fillOf,
+  int outline = _outline,
 }) {
-  for (final part in picture.parts) {
-    final fill = part.color == null
-        ? part.fill
-        : signs == null
-            ? data.palette[part.color]
-            : _white;
+  for (final (i, part) in picture.parts.indexed) {
+    final int? fill;
+    if (part.color == null && part.fill == null) {
+      fill = null;
+    } else if (fillOf != null) {
+      fill = fillOf(i);
+    } else if (part.color == null) {
+      fill = part.fill;
+    } else {
+      fill = signs == null ? data.palette[part.color] : _white;
+    }
     if (part.clip != null) s.push(clip: part.clip);
     if (part.shapes.length > 1) {
       // Gemeinsamer Umriss: erst alle Linien doppelt breit, dann füllen.
       if (part.line > 0) {
         for (final d in part.shapes) {
-          s.path(d, stroke: _outline, width: part.line * 2);
+          s.path(d, stroke: outline, width: part.line * 2);
         }
       }
       for (final d in part.shapes) {
@@ -57,28 +65,34 @@ void drawPicture(
       s.path(
         part.shapes.single,
         fill: fill,
-        stroke: part.line > 0 ? _outline : null,
+        stroke: part.line > 0 ? outline : null,
         width: part.line,
       );
     }
     if (part.clip != null) {
       s.pop();
-      s.path(part.clip!, stroke: _outline, width: 7);
+      s.path(part.clip!, stroke: outline, width: 7);
     }
   }
-  if (signs != null) {
-    final seen = <String, int>{};
-    for (final spot in picture.spots) {
-      // Bei „Oo“ abwechselnd groß und klein.
-      final sign = signs[spot.color]!;
-      final n = seen[spot.color] = (seen[spot.color] ?? -1) + 1;
-      final char = sign[n % sign.length];
-      final size = spot.size * 1.15;
-      final glyph = data.font[char];
-      drawText(s, data.font, char, spot.x,
-          spot.y - glyph.bounds.center.dy * size / 1000, size,
-          color: 0xFF555555, center: true);
-    }
+  if (signs != null) drawSpots(s, data, picture, signs);
+}
+
+/// Schreibt die Buchstaben in die Felder, außer an den Stellen [skip].
+void drawSpots(
+  SheetSurface s,
+  ColoringData data,
+  ColoringPicture picture,
+  Map<String, String> signs, {
+  Set<int> skip = const {},
+}) {
+  for (final (i, spot) in picture.spots.indexed) {
+    if (skip.contains(i)) continue;
+    final char = spotLetter(picture, signs, i);
+    final size = spot.size * 1.15;
+    final glyph = data.font[char];
+    drawText(s, data.font, char, spot.x,
+        spot.y - glyph.bounds.center.dy * size / 1000, size,
+        color: 0xFF555555, center: true);
   }
 }
 

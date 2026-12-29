@@ -11,6 +11,7 @@ import '../nachspuren/trace_progress.dart';
 import '../nachspuren/trace_screen.dart' show traceBackground;
 import '../widgets/audio_toggles.dart';
 import 'coloring_data.dart';
+import 'coloring_paint_screen.dart';
 import 'coloring_sheet.dart';
 
 const _paper = Color(0xFFFFF8E7);
@@ -76,7 +77,7 @@ class ColoringCard extends StatelessWidget {
                         ])
                           Icon(Icons.edit_rounded, color: color),
                         const SizedBox(width: 8),
-                        const Icon(Icons.print_rounded, color: _brown),
+                        const Icon(Icons.brush_rounded, color: _brown),
                       ],
                     ),
                   ),
@@ -110,8 +111,11 @@ class ColoringSelectScreen extends StatelessWidget {
           child: FutureBuilder(
             initialData: ColoringData.loaded,
             future: ColoringData.load(),
-            builder: (context, snapshot) => LayoutBuilder(
-              builder: (context, c) => _build(context, c, snapshot.data),
+            builder: (context, snapshot) => ListenableBuilder(
+              listenable: progress,
+              builder: (context, _) => LayoutBuilder(
+                builder: (context, c) => _build(context, c, snapshot.data),
+              ),
             ),
           ),
         ),
@@ -139,7 +143,7 @@ class ColoringSelectScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                'Such dir ein Bild zum Ausdrucken aus!',
+                'Such dir ein Bild aus!',
                 style: TextStyle(fontSize: unit * 3, color: Colors.white70),
               ),
               SizedBox(height: unit * 2),
@@ -157,12 +161,13 @@ class ColoringSelectScreen extends StatelessWidget {
                             _PictureCard(
                               data: data,
                               picture: picture,
+                              coloring: progress.coloringFor(picture.letter),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => ColoringSheetScreen(
                                     data: data,
                                     picture: picture,
-                                    practised: practisedLetters(progress),
+                                    progress: progress,
                                     sound: sound,
                                   ),
                                 ),
@@ -199,15 +204,25 @@ class _PictureCard extends StatelessWidget {
   const _PictureCard({
     required this.data,
     required this.picture,
+    required this.coloring,
     required this.onTap,
   });
 
   final ColoringData data;
   final ColoringPicture picture;
+  final SavedColoring? coloring;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    // Stern = fertig ausgemalt, Pinsel = angefangen.
+    final badge = switch (coloring) {
+      SavedColoring(finished: true) =>
+        const Icon(Icons.star_rounded, color: Colors.amber, size: 28),
+      SavedColoring(:final done) when done.isNotEmpty =>
+        const Icon(Icons.brush_rounded, color: _brown, size: 20),
+      _ => null,
+    };
     return Semantics(
       button: true,
       label: picture.word,
@@ -222,11 +237,26 @@ class _PictureCard extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: data.width / data.height,
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: PicturePainter(data, picture),
-                      isComplex: true,
-                    ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          painter: PicturePainter(data, picture),
+                          isComplex: true,
+                        ),
+                      ),
+                      if (badge != null)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: _paper,
+                            child: badge,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 Expanded(
@@ -259,13 +289,13 @@ class ColoringSheetScreen extends StatefulWidget {
     super.key,
     required this.data,
     required this.picture,
-    required this.practised,
+    required this.progress,
     required this.sound,
   });
 
   final ColoringData data;
   final ColoringPicture picture;
-  final Set<String> practised;
+  final TraceProgress progress;
   final SoundService sound;
 
   @override
@@ -275,7 +305,7 @@ class ColoringSheetScreen extends StatefulWidget {
 class _ColoringSheetScreenState extends State<ColoringSheetScreen> {
   final _random = Random();
   final _shareKey = GlobalKey();
-  late List<String> _helpers;
+  late final _practised = practisedLetters(widget.progress);
   late Map<String, String> _signs;
   bool _colored = true;
   bool _busy = false;
@@ -285,7 +315,15 @@ class _ColoringSheetScreenState extends State<ColoringSheetScreen> {
   @override
   void initState() {
     super.initState();
-    _mix();
+    // Ein angefangenes Bild behält seine Buchstaben.
+    final saved = widget.progress.coloringFor(picture.letter);
+    if (saved != null &&
+        saved.done.isNotEmpty &&
+        saved.signs.keys.toSet().containsAll(picture.colors)) {
+      _signs = saved.signs;
+    } else {
+      _mix();
+    }
     final name = letterNames[picture.letter.toLowerCase()]!;
     widget.sound.say('$name wie ${picture.word}.', interrupt: true);
   }
@@ -297,19 +335,40 @@ class _ColoringSheetScreenState extends State<ColoringSheetScreen> {
   }
 
   void _mix() {
-    _helpers = pickHelpers(
+    final helpers = pickHelpers(
       picture.letter,
-      widget.practised,
+      _practised,
       signs: picture.colors.length,
       random: _random,
     );
-    _signs = assignSigns(picture, _helpers);
+    _signs = assignSigns(picture, helpers);
+  }
+
+  /// Die Buchstaben neben dem eigenen, die im Bild vorkommen.
+  List<String> get _helpers => {
+        for (final sign in _signs.values) sign[0].toUpperCase(),
+      }.where((l) => l != picture.letter).toList();
+
+  Future<void> _paint() async {
+    widget.sound.stopSpeaking();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ColoringPaintScreen(
+          data: widget.data,
+          picture: picture,
+          signs: _signs,
+          progress: widget.progress,
+          sound: widget.sound,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   /// Gibt es genug geübte Buchstaben, um andere auszuwählen?
   bool get _canMix =>
-      widget.practised.where((l) => l != picture.letter).length >
-      _helpers.where(widget.practised.contains).length;
+      _practised.where((l) => l != picture.letter).length >
+      _helpers.where(_practised.contains).length;
 
   Future<void> _export(Future<void> Function(String name) action) async {
     if (_busy) return;
@@ -428,11 +487,26 @@ class _ColoringSheetScreenState extends State<ColoringSheetScreen> {
     // nur noch der große hinein.
     final own = signsOf(picture.letter);
     final others = _signs.values.where((s) => !own.contains(s)).join('  ');
-    final missing = _helpers.where((h) => !widget.practised.contains(h));
+    final saved = widget.progress.coloringFor(picture.letter);
+    final started = saved != null && saved.done.isNotEmpty;
+    final missing = _helpers.where((h) => !_practised.contains(h));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFFFCA28),
+            foregroundColor: const Color(0xFF4E342E),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            textStyle:
+                const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          ),
+          onPressed: _paint,
+          icon: const Icon(Icons.brush_rounded),
+          label: Text(started ? 'Weitermalen' : 'Ausmalen'),
+        ),
+        const SizedBox(height: 12),
         Material(
           color: _paper,
           borderRadius: BorderRadius.circular(16),
