@@ -45,6 +45,9 @@ import '../zahlenjagd/hunt_screen.dart';
 import '../diktat/dictation_lists_screen.dart';
 import '../balken/beam_progress.dart';
 import '../balken/beam_select_screen.dart';
+import '../duell/duel_link.dart';
+import '../puck/puck_progress.dart';
+import '../puck/puck_select_screen.dart';
 import '../bewegung/body_source.dart';
 import '../hampelmann/jack_art.dart';
 import '../hampelmann/jack_progress.dart';
@@ -59,6 +62,8 @@ import '../putzbot/putzbot_levels.dart';
 import '../putzbot/putzbot_progress.dart';
 import '../putzbot/putzbot_screen.dart';
 import '../putzbot/putzbot_select.dart';
+import '../zirkel/circuit_home_screen.dart';
+import '../zirkel/figure.dart';
 import 'level_select_screen.dart';
 
 /// Die Gruppen im Hauptmenü, in dieser Reihenfolge.
@@ -143,6 +148,14 @@ class MainMenuScreen extends StatelessWidget {
   SyllableProgress get syllableProgress => player.syllableProgress;
   JackProgress get jackProgress => player.jackProgress;
   BeamProgress get beamProgress => player.beamProgress;
+  PuckProgress get puckProgress => player.puckProgress;
+
+  /// So erscheint der Spieler auf dem Gerät des Mitspielers.
+  DuelPlayer get _me {
+    final id = profile?.id;
+    final p = id == null ? null : profiles?.byId(id) ?? profile;
+    return DuelPlayer(p?.name ?? 'Dein Mitspieler', p?.avatar ?? '🐾');
+  }
 
   List<_GameEntry> get _games {
     final stars = levels.fold(0, (sum, l) => sum + store.starsFor(l.number));
@@ -318,7 +331,7 @@ class MainMenuScreen extends StatelessWidget {
         maxStars: putzbotLevels.length * 3,
         open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
       ),
-      // Bewegungsspiele brauchen die Körpererkennung von iPad und iPhone.
+      // Diese Spiele brauchen die Körpererkennung von iPad und iPhone.
       if (BodySource.supported) ...[
         _GameEntry(
           category: _Category.movement,
@@ -340,7 +353,32 @@ class MainMenuScreen extends StatelessWidget {
           maxStars: beamProgress.maxStars,
           open: () => BeamSelectScreen(progress: beamProgress, sound: sound),
         ),
+        _GameEntry(
+          category: _Category.movement,
+          title: 'Puck-Duell',
+          description: 'Zu zweit mit zwei Geräten: Spring auf den Puck!',
+          art: const PuckArt(),
+          colors: const [Color(0xFF64B5F6), Color(0xFF1F3568)],
+          stars: puckProgress.totalStars,
+          maxStars: puckProgress.maxStars,
+          open: () => PuckSelectScreen(
+            progress: puckProgress,
+            sound: sound,
+            me: _me,
+          ),
+        ),
       ],
+      _GameEntry(
+        category: _Category.movement,
+        title: 'Zirkeltraining',
+        description: 'Stell dir dein eigenes Training zusammen!',
+        art: const CircuitArt(),
+        colors: const [Color(0xFF81C784), Color(0xFF1B4D4A)],
+        // Sterne fürs Mitmachen, je Übung bis zu drei.
+        stars: player.circuit.totalStars,
+        maxStars: player.circuit.maxStars,
+        open: () => CircuitHomeScreen(store: player.circuit, sound: sound),
+      ),
     ];
   }
 

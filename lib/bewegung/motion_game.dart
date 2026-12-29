@@ -48,7 +48,8 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
 
   StreamSubscription<BodyFrame>? _frames;
   Timer? _timer;
-  BodyProblem? _problem;
+  String _problem = '';
+  IconData _problemIcon = Icons.videocam_off_rounded;
   int _count = 3;
   int _good = 0;
   int _stars = 0;
@@ -60,6 +61,7 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
 
   /// Nach dem Vorlesen des Ergebnisses hört das Spiel auf Befehle.
   bool _listen = false;
+  bool _placed = false;
 
   /// So viele Übungen hat die laufende Runde.
   late int round = widget.round;
@@ -105,7 +107,37 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
   /// Beim Spielen oben statt unten schreiben, damit der Boden frei bleibt.
   bool get messageOnTop => false;
 
+  /// Steht das Kind richtig? Wird bei jeder Änderung gemeldet.
+  void onPlaced(bool placed) {}
+
+  /// Worauf der Start noch wartet, obwohl das Kind richtig steht.
+  String? get hold => null;
+
+  /// Steht da, wenn es gerade nichts zu melden gibt.
+  String get idleText => 'Weiter so!';
+
+  /// Wird am Ende vorgelesen, danach hört das Spiel zu.
+  String doneSpeech() {
+    final next = widget.progress.nextTier;
+    return [
+      'Geschafft! ${resultText(_good, round)}',
+      if (next != null) 'Möchtest du die Stufe ${next.label} ausprobieren?',
+      if (VoiceEar.instance.works)
+        next != null
+            ? 'Sag ja oder nein.'
+            : widget.progress.after(round) != null
+                ? 'Sag nochmal oder weiter.'
+                : 'Sag nochmal oder fertig.',
+    ].join(' ');
+  }
+
   // Für die Spiele.
+
+  /// Sterne der letzten Runde.
+  int get stars => _stars;
+
+  /// Hört das Spiel gerade auf Befehle?
+  bool get listening => _listen;
 
   /// Ist das Kind gerade länger nicht zu sehen?
   bool missing(double time, [double seconds = 1]) => time - _lastSeen > seconds;
@@ -131,33 +163,40 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
   /// sich selbst verstehen.
   Future<void> _announce() async {
     _listen = false;
-    final next = widget.progress.nextTier;
-    final voice = VoiceEar.instance.works;
-    await widget.sound.sayAndWait([
-      'Geschafft! ${resultText(_good, round)}',
-      if (next != null) 'Möchtest du die Stufe ${next.label} ausprobieren?',
-      if (voice)
-        next != null
-            ? 'Sag ja oder nein.'
-            : widget.progress.after(round) != null
-                ? 'Sag nochmal oder weiter.'
-                : 'Sag nochmal oder fertig.',
-    ].join(' '));
+    await widget.sound.sayAndWait(doneSpeech());
     if (mounted && stage == MotionStage.done) setState(() => _listen = true);
   }
 
   /// Startet eine Runde, ohne dass jemand zum Gerät muss.
   void _play(MoveTier tier, int next) {
-    widget.sound.stopSpeaking();
     widget.progress.riseTo(tier);
     round = next;
+    restart();
+  }
+
+  /// Noch eine Runde mit denselben Einstellungen.
+  void restart() {
+    widget.sound.stopSpeaking();
     onAgain();
+    _placed = false;
+    _listen = false;
     stage = MotionStage.starting;
     _message = 'Die Kamera startet …';
     _start();
   }
 
-  bool _onWish(MotionWish<MoveTier> wish) {
+  /// Bricht das Spiel ab und sagt, warum.
+  void fail(String text, IconData icon) {
+    _timer?.cancel();
+    widget.source.stop();
+    widget.sound.music(on: false);
+    _problem = text;
+    _problemIcon = icon;
+    stage = MotionStage.problem;
+    widget.sound.say(text, interrupt: true);
+  }
+
+  bool onWish(MotionWish<MoveTier> wish) {
     if (stage != MotionStage.done) return false;
     final progress = widget.progress;
     final next = progress.nextTier;
@@ -226,8 +265,12 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
   Future<void> _start() async {
     final problem = await widget.source.start();
     if (!mounted) return;
+    if (stage != MotionStage.starting) {
+      if (stage == MotionStage.problem) widget.source.stop();
+      return;
+    }
     setState(() {
-      _problem = problem;
+      _problem = problem?.text ?? '';
       if (problem == null) {
         _place();
       } else {
@@ -237,8 +280,15 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
     if (problem == null) widget.sound.say(_message, interrupt: true);
   }
 
+  void _setPlaced(bool placed) {
+    if (placed == _placed) return;
+    _placed = placed;
+    onPlaced(placed);
+  }
+
   void _place() {
     stage = MotionStage.placing;
+    _setPlaced(false);
     _message = 'Stell dich ganz ins Bild';
     _happy = false;
     _placedSince = null;
@@ -273,18 +323,27 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
       _happy = problem == null;
       if (problem != null) {
         // Einzelne schlechte Bilder brechen das Warten nicht ab.
-        if (missing(f.time, 0.4) || posture != null) _placedSince = null;
+        if (missing(f.time, 0.4) || posture != null) {
+          _placedSince = null;
+          _setPlaced(false);
+        }
         return;
       }
       _placedSince ??= f.time;
-      if (f.time - _placedSince! >= _standStill) _countDown();
+      if (f.time - _placedSince! < _standStill) return;
+      _setPlaced(true);
+      if (hold case final reason?) {
+        _message = reason;
+      } else {
+        _countDown();
+      }
       return;
     }
 
     onPlay(f);
     if (stage == MotionStage.playing && f.time > _messageUntil) {
       _happy = false;
-      _message = missing(f.time) ? _whereAreYou(f) : 'Weiter so!';
+      _message = missing(f.time) ? _whereAreYou(f) : idleText;
     }
   }
 
@@ -375,7 +434,7 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
                   child: Padding(
                     padding: EdgeInsets.all(unit * 3),
                     child: switch (stage) {
-                      MotionStage.done => _donePanel(),
+                      MotionStage.done => buildDone(),
                       MotionStage.problem => _problemPanel(),
                       _ => _overlay(unit),
                     },
@@ -453,23 +512,26 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
     );
   }
 
-  Widget _messageBox(double unit) => Container(
-        padding: EdgeInsets.symmetric(horizontal: unit * 4, vertical: unit * 2),
-        decoration: BoxDecoration(
-          color: _happy ? const Color(0xFF69F0AE) : Colors.black54,
-          borderRadius: BorderRadius.circular(unit * 4),
-        ),
-        child: Text(
-          _message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: unit * 7,
-            height: 1.15,
-            fontWeight: FontWeight.w800,
-            color: _happy ? const Color(0xFF1B3A2A) : Colors.white,
+  Widget _messageBox(double unit) => _message.isEmpty
+      ? const SizedBox()
+      : Container(
+          padding:
+              EdgeInsets.symmetric(horizontal: unit * 4, vertical: unit * 2),
+          decoration: BoxDecoration(
+            color: _happy ? const Color(0xFF69F0AE) : Colors.black54,
+            borderRadius: BorderRadius.circular(unit * 4),
           ),
-        ),
-      );
+          child: Text(
+            _message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: unit * 7,
+              height: 1.15,
+              fontWeight: FontWeight.w800,
+              color: _happy ? const Color(0xFF1B3A2A) : Colors.white,
+            ),
+          ),
+        );
 
   /// Große Zahl und ein Zeichen je Übung: Stern für geschafft, Punkt für
   /// fast.
@@ -527,7 +589,7 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
     );
   }
 
-  Widget _panel(List<Widget> children) => Center(
+  Widget panel(List<Widget> children) => Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Container(
@@ -542,7 +604,7 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
         ),
       );
 
-  Widget _button(String label, VoidCallback onPressed, {bool main = true}) =>
+  Widget button(String label, VoidCallback onPressed, {bool main = true}) =>
       Padding(
         padding: const EdgeInsets.only(top: 14),
         child: SizedBox(
@@ -561,16 +623,11 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
         ),
       );
 
-  static const _titleStyle =
+  static const titleStyle =
       TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: Colors.white);
-  static const _textStyle = TextStyle(fontSize: 24, color: Colors.white);
+  static const textStyle = TextStyle(fontSize: 24, color: Colors.white);
 
-  Widget _donePanel() {
-    final next = widget.progress.nextTier;
-    final after = widget.progress.after(round);
-    return _panel([
-      const Text('Geschafft!', style: _titleStyle),
-      Row(
+  Widget buildStars() => Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (var i = 0; i < 3; i++)
@@ -580,11 +637,19 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
               color: Colors.amber,
             ),
         ],
-      ),
+      );
+
+  /// Sterne, Ergebnis und wie es weitergeht.
+  Widget buildDone() {
+    final next = widget.progress.nextTier;
+    final after = widget.progress.after(round);
+    return panel([
+      const Text('Geschafft!', style: titleStyle),
+      buildStars(),
       Text(
         resultText(_good, round),
         textAlign: TextAlign.center,
-        style: _textStyle,
+        style: textStyle,
       ),
       if (next != null) ...[
         const SizedBox(height: 12),
@@ -592,28 +657,27 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
           'Du bist richtig gut! Möchtest du die Stufe „${next.label}“ '
           'ausprobieren?',
           textAlign: TextAlign.center,
-          style: _textStyle,
+          style: textStyle,
         ),
-        _button(
+        button(
           'Ja, ${next.label}!',
-          () => _onWish(const MotionWish(word: MotionWord.yes)),
+          () => onWish(const MotionWish(word: MotionWord.yes)),
         ),
-        _button('Noch nicht', () => setState(widget.progress.stay),
-            main: false),
+        button('Noch nicht', () => setState(widget.progress.stay), main: false),
       ] else ...[
         if (after != null)
-          _button(
+          button(
             after.$1 == widget.progress.tier
                 ? 'Weiter mit ${after.$2}'
                 : 'Weiter mit ${after.$1.label}',
-            () => _onWish(const MotionWish(word: MotionWord.next)),
+            () => onWish(const MotionWish(word: MotionWord.next)),
           ),
-        _button(
+        button(
           'Nochmal',
-          () => _onWish(const MotionWish(word: MotionWord.again)),
+          () => onWish(const MotionWish(word: MotionWord.again)),
           main: after == null,
         ),
-        _button('Fertig', () => Navigator.of(context).pop(), main: false),
+        button('Fertig', () => Navigator.of(context).pop(), main: false),
       ],
       const SizedBox(height: 14),
       VoiceBar<MoveTier>(
@@ -623,19 +687,19 @@ abstract class MotionGameState<W extends MotionGameScreen> extends State<W>
             ? 'Sag „Ja“ oder „Nein“.'
             : 'Sag ${after != null ? '„Weiter“, ' : ''}„Nochmal“, „Fertig“ '
                 'oder eine Stufe.',
-        onWish: _onWish,
+        onWish: onWish,
       ),
     ]);
   }
 
-  Widget _problemPanel() => _panel([
-        const Icon(Icons.videocam_off_rounded, size: 88, color: Colors.amber),
+  Widget _problemPanel() => panel([
+        Icon(_problemIcon, size: 88, color: Colors.amber),
         const SizedBox(height: 12),
         Text(
-          _problem?.text ?? '',
+          _problem,
           textAlign: TextAlign.center,
-          style: _textStyle,
+          style: textStyle,
         ),
-        _button('Zurück', () => Navigator.of(context).pop()),
+        button('Zurück', () => Navigator.of(context).pop()),
       ]);
 }

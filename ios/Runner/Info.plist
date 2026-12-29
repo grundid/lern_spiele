@@ -26,12 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Bei Spielen zu zweit verbinden sich zwei Geräte direkt im WLAN. Es geht nichts ins Internet.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Bei Bewegungsspielen kannst du mit Wörtern wie „Nochmal“ oder „Weiter“ steuern, ohne zum Gerät zu laufen. Der Ton wird nicht gespeichert oder verschickt.</string>
+	<string>Bei Bewegungsspielen und beim Training kannst du mit Wörtern wie „Nochmal“ oder „Weiter“ steuern, ohne zum Gerät zu laufen. Der Ton wird nicht gespeichert oder verschickt.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Erkennt Wörter wie „Nochmal“ oder „Weiter“. Das passiert nur auf diesem Gerät, die Stimme wird nicht an Apple geschickt.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Die Kamera erkennt bei Bewegungsspielen, wie du dich bewegst, und scannt den QR-Code einer Wörterliste. Bilder werden nicht gespeichert oder verschickt.</string>
+	<string>Die Kamera erkennt bei Bewegungsspielen, wie du dich bewegst, und scannt QR-Codes zum Mitspielen, für Wörterlisten und für Trainingspläne. Bilder werden nicht gespeichert oder verschickt.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

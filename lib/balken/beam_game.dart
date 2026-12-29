@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import '../bewegung/body.dart';
 import '../bewegung/move_progress.dart';
 
 /// Wie hoch ein Balken ist. In jeder Runde kommen alle drei vor.
@@ -59,51 +58,6 @@ enum BeamTier implements MoveTier {
 
   double liftFor(BeamHeight h) => h.lift * strength;
   double heightFor(BeamHeight h) => h.height * strength;
-}
-
-/// Erkennt, wie hoch das Kind gerade springt.
-class JumpDetector {
-  /// So schnell passt sich der Boden an, wenn das Kind anders steht
-  /// (Sekunden).
-  static const _settle = 0.6;
-
-  double? _leg;
-  double? _ankle;
-  double? _hip;
-  double? _time;
-
-  /// Wie weit die Füße über dem Boden sind, in Beinlängen.
-  double rise = 0;
-
-  void feed(BodyFrame f) {
-    final hip = f.hip?.dy;
-    if (hip == null) return;
-    if (f.leg case final l?) _leg = _leg == null ? l : _leg! * 0.95 + l * 0.05;
-    final leg = _leg;
-    if (leg == null) return;
-
-    final l = f.at(Joint.leftAnkle)?.dy, r = f.at(Joint.rightAnkle)?.dy;
-    // Der tiefere Fuß zählt: Ein Bein heben ist kein Sprung.
-    final ankle = l == null || r == null ? null : min(l, r);
-    _hip ??= hip;
-    _ankle ??= ankle;
-    final hipRise = (hip - _hip!) / leg;
-    if (ankle == null || _ankle == null) {
-      // Verwischte Füße: Dann verrät die Hüfte den Sprung.
-      rise = hipRise;
-    } else {
-      final feet = (ankle - _ankle!) / leg;
-      // Die Hüfte muss mit nach oben, sonst wackeln nur die Punkte.
-      rise = hipRise > feet * 0.3 ? feet : min(feet, 0);
-    }
-
-    final dt = _time == null ? 0.0 : (f.time - _time!).clamp(0.0, 0.2);
-    _time = f.time;
-    // Am Boden schnell nachführen, in der Luft fast gar nicht.
-    final k = dt / (rise > 0.04 ? _settle * 5 : _settle);
-    _hip = _hip! + (hip - _hip!) * k;
-    if (ankle != null) _ankle = _ankle! + (ankle - _ankle!) * k;
-  }
 }
 
 /// Ein Holzbalken auf dem Band.

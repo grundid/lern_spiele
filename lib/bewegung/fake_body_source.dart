@@ -9,7 +9,8 @@ import 'body_source.dart';
 /// Künstliche Figur für Tests: [hands] und [feet] laufen von 0 (zu) bis 1
 /// (auf). [top] begrenzt die Arme, [width] ist der Abstand der Füße in
 /// Beinlängen, wenn sie offen sind, [shut], wenn sie zusammen sind. [lift] ist
-/// die Sprunghöhe in Beinlängen.
+/// die Sprunghöhe in Beinlängen. [side] schiebt die Figur um so viele
+/// Beinlängen zur Seite, [arm] streckt einen Arm aus (-1 links, 1 rechts).
 BodyFrame fakeBody(
   double time, {
   double hands = 0,
@@ -21,13 +22,14 @@ BodyFrame fakeBody(
   double scale = 0.2,
   double noise = 0,
   double lift = 0,
+  double side = 0,
+  int arm = 0,
   double aspect = 0.75,
   Random? random,
 }) {
-  final cx = aspect / 2;
+  final cx = aspect / 2 + side * legs * scale;
   final hip = 0.45 + lift * legs * scale;
   final shoulder = hip + scale;
-  final angle = (-80 + (80 + 80 * top) * hands) * pi / 180;
   final leg = legs * scale;
   final half = (shut + (width - shut) * feet) * leg / 2;
   Offset p(double x, double y) {
@@ -61,6 +63,8 @@ BodyFrame fakeBody(
       ]
     ),
   ]) {
+    final up = arm == s ? 0.5 : hands;
+    final angle = (-80 + (80 + 80 * top) * up) * pi / 180;
     final sx = cx + s * 0.36 * scale, hx = s * 0.22 * scale;
     final dx = s * cos(angle) * 1.05 * scale, dy = sin(angle) * 1.05 * scale;
     final down = sqrt(leg * leg - pow(s * half - hx, 2));

@@ -11,12 +11,14 @@ import '../silben/syllable_progress.dart';
 import '../logic/progress_store.dart';
 import '../mengenmagnet/magnet_progress.dart';
 import '../nachspuren/trace_progress.dart';
+import '../puck/puck_progress.dart';
 import '../putzbot/putzbot_progress.dart';
 import '../rechentresor/safe_progress.dart';
 import '../schiebepuzzle/slide_progress.dart';
 import '../tierdoku/tierdoku_progress.dart';
 import '../wordsearch/word_progress.dart';
 import '../zahlenjagd/hunt_progress.dart';
+import '../zirkel/circuit_store.dart';
 import 'profile_store.dart';
 
 /// Alle Spielstände eines Spielers.
@@ -38,6 +40,8 @@ class PlayerData {
     required this.syllableProgress,
     required this.jackProgress,
     required this.beamProgress,
+    required this.puckProgress,
+    required this.circuit,
     required this.dictation,
   });
 
@@ -59,6 +63,8 @@ class PlayerData {
     SyllableProgress? syllableProgress,
     JackProgress? jackProgress,
     BeamProgress? beamProgress,
+    PuckProgress? puckProgress,
+    CircuitStore? circuit,
     DictationStore? dictation,
   }) =>
       PlayerData(
@@ -78,6 +84,8 @@ class PlayerData {
         syllableProgress: syllableProgress ?? SyllableProgress.inMemory(),
         jackProgress: jackProgress ?? JackProgress.inMemory(),
         beamProgress: beamProgress ?? BeamProgress.inMemory(),
+        puckProgress: puckProgress ?? PuckProgress.inMemory(),
+        circuit: circuit ?? CircuitStore.inMemory(),
         dictation: dictation ?? DictationStore.inMemory(),
       );
 
@@ -102,6 +110,8 @@ class PlayerData {
       syllableProgress: await SyllableProgress.load(prefix: prefix),
       jackProgress: await JackProgress.load(prefix: prefix),
       beamProgress: await BeamProgress.load(prefix: prefix),
+      puckProgress: await PuckProgress.load(prefix: prefix),
+      circuit: await CircuitStore.load(prefix: prefix),
       dictation: await DictationStore.load(prefix: prefix),
     );
     data.traceProgress.name ??= profile.name;
@@ -124,6 +134,8 @@ class PlayerData {
   final SyllableProgress syllableProgress;
   final JackProgress jackProgress;
   final BeamProgress beamProgress;
+  final PuckProgress puckProgress;
+  final CircuitStore circuit;
   final DictationStore dictation;
 
   Listenable get listenable => Listenable.merge([
@@ -143,6 +155,8 @@ class PlayerData {
         syllableProgress,
         jackProgress,
         beamProgress,
+        puckProgress,
+        circuit,
         dictation,
       ]);
 }

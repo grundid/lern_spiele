@@ -7,6 +7,7 @@ import 'package:ein_mal_eins/balken/beam_progress.dart';
 import 'package:ein_mal_eins/balken/beam_select_screen.dart';
 import 'package:ein_mal_eins/bewegung/body.dart';
 import 'package:ein_mal_eins/bewegung/fake_body_source.dart';
+import 'package:ein_mal_eins/bewegung/jump.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -98,12 +98,15 @@ void main() {
     await tester
         .pumpWidget(menuApp(PlayerData.inMemory(), SoundService.disabled()));
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    expect(find.text('Bewegung'), ios ? findsOneWidget : findsNothing);
-    if (!ios) return;
     await openCategory(tester, 'Bewegung');
-    expect(find.text('Hampelmann'), findsOneWidget);
+    // Das Zirkeltraining kommt ohne Kamera aus.
+    expect(find.text('Zirkeltraining'), findsOneWidget);
+    expect(find.text('0 / 30'), findsOneWidget);
+    expect(find.text('Hampelmann'), ios ? findsOneWidget : findsNothing);
+    if (!ios) return;
     expect(find.text('Balkenhüpfen'), findsOneWidget);
-    expect(find.text('0 / 27'), findsNWidgets(2));
+    expect(find.text('Puck-Duell'), findsOneWidget);
+    expect(find.text('0 / 27'), findsNWidgets(3));
   },
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));

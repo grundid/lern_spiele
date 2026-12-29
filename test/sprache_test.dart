@@ -34,6 +34,8 @@ class FakeEar implements VoiceEar {
 
   @override
   Future<void> stop() async => listening = false;
+  @override
+  Future<void> mute(bool on) async {}
 }
 
 void main() {
