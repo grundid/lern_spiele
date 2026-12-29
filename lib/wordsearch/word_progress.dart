@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Sterne pro Level der Wortsuche (ein geschafftes Level schaltet das
-/// nächste frei). Getrennt vom Fortschritt des 1×1-Spiels gespeichert.
+/// nächste frei) und die eingeschalteten Hilfen, beides je Spielerprofil.
 class WordProgress extends ChangeNotifier {
   WordProgress._(this._prefs, this._storageKey);
 
@@ -42,7 +42,27 @@ class WordProgress extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Hilfe: Jedes Wort der Liste hat von Anfang an seine eigene Farbe.
+  bool get colorWords => _colorWords;
+  bool _colorWords = false;
+  set colorWords(bool value) {
+    _colorWords = value;
+    _prefs?.setBool('${_storageKey}_farben', value);
+    notifyListeners();
+  }
+
+  /// Hilfe: Die Anfangsbuchstaben sind im Feld schon markiert.
+  bool get markStarts => _markStarts;
+  bool _markStarts = false;
+  set markStarts(bool value) {
+    _markStarts = value;
+    _prefs?.setBool('${_storageKey}_anfang', value);
+    notifyListeners();
+  }
+
   void _read() {
+    _colorWords = _prefs?.getBool('${_storageKey}_farben') ?? false;
+    _markStarts = _prefs?.getBool('${_storageKey}_anfang') ?? false;
     final raw = _prefs?.getString(_storageKey);
     if (raw == null) return;
     try {
