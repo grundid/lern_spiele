@@ -117,11 +117,11 @@ class _PuckGameScreenState extends FloorGameState<PuckGameScreen> {
           if (n is! int || n <= _game.points || n > _game.goal) return;
           if (stage == MotionStage.done) return;
           _game.points = n;
+          widget.sound.play(Sfx.cheer);
           if (_game.over) {
             _finish();
           } else {
             show('Punkt für dich!', happy: true, time: frame?.time ?? 0);
-            widget.sound.play(Sfx.star);
             widget.sound.say('Punkt für dich! $_score', interrupt: true);
           }
       }
@@ -208,9 +208,12 @@ class _PuckGameScreenState extends FloorGameState<PuckGameScreen> {
       left: (feet.reduce(min) - _tier.reach) / _half,
       right: (feet.reduce(max) + _tier.reach) / _half,
     );
-    if (shot == null) return;
+    if (shot == null) {
+      widget.sound.play(Sfx.hop);
+      return;
+    }
     _send('shot', shot.toJson());
-    widget.sound.play(Sfx.boost);
+    widget.sound.play(_jumpSound(shot));
     show(
       shot.soft
           ? 'Los geht’s!'
@@ -222,9 +225,19 @@ class _PuckGameScreenState extends FloorGameState<PuckGameScreen> {
     );
   }
 
+  /// Je höher der Sprung, desto mehr Wumms.
+  static Sfx _jumpSound(PuckShot shot) => shot.soft
+      ? Sfx.puckStart
+      : shot.power > 0.75
+          ? Sfx.puckHigh
+          : shot.power > 0.35
+              ? Sfx.puckMid
+              : Sfx.puckLow;
+
   @override
   void onTick() {
     final now = clock.value;
+    if (_game.hitsWall(now)) widget.sound.play(Sfx.puckWall);
     // Ein Klick kündigt den Absprung an.
     if (!_ticked && _game.phase == PuckPhase.coming && _game.ready(now)) {
       _ticked = true;
@@ -237,13 +250,14 @@ class _PuckGameScreenState extends FloorGameState<PuckGameScreen> {
   void _onResult(PuckResult result, double now) {
     show(result.tip, happy: false, time: frame?.time ?? 0);
     if (result == PuckResult.stopped) {
-      widget.sound.play(Sfx.aim);
+      // Beim zweiten Mal hintereinander buht das Publikum.
+      widget.sound.play(_game.stops > 1 ? Sfx.boo : Sfx.aim);
       widget.sound.say(result.tip, interrupt: true);
       return;
     }
     _hitAt = now;
     _send('miss', {'n': _game.misses});
-    widget.sound.play(Sfx.wrong);
+    widget.sound.play(Sfx.puckBack);
     if (_game.over) {
       _finish();
     } else {

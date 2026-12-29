@@ -19,7 +19,16 @@ enum Sfx {
   unlock('unlock.wav', 0.9),
   levelDone('level_done.wav', 0.9),
   suck('suck.wav', 0.8),
-  suckEmpty('suck_empty.wav', 0.7);
+  suckEmpty('suck_empty.wav', 0.7),
+  puckWall('puck_wall.wav', 0.8),
+  puckBack('puck_back.wav', 0.9),
+  hop('hop.wav', 0.5),
+  puckStart('puck_start.wav', 0.8),
+  puckLow('puck_low.wav', 0.8),
+  puckMid('puck_mid.wav', 0.9),
+  puckHigh('puck_high.wav', 1),
+  cheer('cheer.wav', 0.7),
+  boo('boo.wav', 0.7);
 
   const Sfx(this.file, this.volume);
   final String file;
@@ -238,7 +247,12 @@ class SoundService extends ChangeNotifier {
     });
   }
 
+  /// Für Tests: erfährt von jedem Effekt, auch ohne Audio.
+  @visibleForTesting
+  void Function(Sfx sfx)? onPlay;
+
   void play(Sfx sfx) {
+    onPlay?.call(sfx);
     if (!enabled || _muted) return;
     _pools[sfx]?.start(volume: sfx.volume);
   }
