@@ -20,6 +20,8 @@ final class VoiceEar: NSObject, FlutterStreamHandler {
   private var task: SFSpeechRecognitionTask?
   private var hints: [String] = []
   private var turn = 0
+  /// Hört gerade weg, weil die App selbst spricht.
+  private var muted = false
   private var last = ""
   /// So oft ist die Erkennung hintereinander sofort gescheitert.
   private var failures = 0
@@ -35,6 +37,7 @@ final class VoiceEar: NSObject, FlutterStreamHandler {
         switch call.method {
         case "start": ear.start(call.arguments as? [String] ?? [], result)
         case "stop": ear.stop(); result(nil)
+        case "mute": ear.mute(call.arguments as? Bool ?? false); result(nil)
         default: result(FlutterMethodNotImplemented)
         }
       }
@@ -67,7 +70,7 @@ final class VoiceEar: NSObject, FlutterStreamHandler {
             self.hints = hints
             let running = self.open()
             DispatchQueue.main.async {
-              if running, id == self.wish { UIApplication.shared.isIdleTimerDisabled = true }
+              if running, id == self.wish { ScreenAwake.hold("ohr", true) }
               result(running ? nil : "missing")
             }
           }
@@ -78,12 +81,28 @@ final class VoiceEar: NSObject, FlutterStreamHandler {
 
   private func stop() {
     wish += 1
-    UIApplication.shared.isIdleTimerDisabled = false
+    ScreenAwake.hold("ohr", false)
     queue.async { self.close() }
+  }
+
+  private func mute(_ on: Bool) {
+    queue.async {
+      guard on != self.muted else { return }
+      self.muted = on
+      if on {
+        self.turn += 1
+        self.task?.cancel()
+        self.task = nil
+        self.swap(nil)
+      } else {
+        self.listen()
+      }
+    }
   }
 
   private func open() -> Bool {
     close()
+    muted = false
     let recognizer = self.recognizer ?? SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
     guard let recognizer, recognizer.supportsOnDeviceRecognition else { return false }
     let callbacks = OperationQueue()
@@ -147,7 +166,7 @@ final class VoiceEar: NSObject, FlutterStreamHandler {
 
   /// Beginnt einen neuen Satz.
   private func listen() {
-    guard let recognizer, engine != nil else { return }
+    guard let recognizer, engine != nil, !muted else { return }
     turn += 1
     let id = turn
     last = ""

@@ -35,6 +35,7 @@ Die Sammlung wird nach und nach um weitere Spiele erweitert.
 | **Rechentresor** | Schriftlich addieren: Zahlenräder unter jeder Spalte auf die Summe drehen | 8 Level + Masterlevel |
 | **Blitzrechnen** | Kleines und großes Einmaleins im Schnelldurchlauf mit vier Antworten, auf Zeit | je 5 Level + Masterlevel |
 | **Puck-Duell** | Zu zweit mit zwei Geräten: vor der Kamera auf den Puck springen und ihn zurückspielen (nur iPad und iPhone) | 3 Stufen, bis 3, 5 oder 10 Punkte |
+| **Zirkeltraining** | Eigene Trainingspläne aus 10 Übungen ohne Geräte zusammenstellen und mit Sprachführung trainieren | 3 fertige Pläne, eigene Pläne |
 
 Gemeinsam für alle Spiele: Hintergrundmusik und Soundeffekte (abschaltbar),
 Vorlesen per Sprachausgabe, Sterne als Belohnung.
@@ -219,6 +220,20 @@ Rückgängig und ein Zusatzglas als Hilfe.
 - Das Gerät, auf das der Puck zufliegt, entscheidet allein über Treffer oder
   Fehler. Verzögerungen im WLAN stören deshalb nicht.
 
+### Zirkeltraining
+
+- Ein Plan hat bis zu 20 Übungen mit Anzahl oder Sekunden, 1 bis 5 Runden und
+  eine feste Pause nach jeder Übung. Jede Übung wird von einer gezeichneten
+  Figur vorgemacht (`lib/zirkel/figure.dart`).
+- Eigene Pläne lassen sich per QR-Code auf ein anderes Gerät übertragen. Wird
+  ein bekannter Plan noch einmal gescannt, ersetzt er den alten.
+- Beim Training sagt die Stimme alles an. Auf iPad und iPhone geht es per
+  Sprache weiter: „Weiter“, „Fertig“, „Pause“, „Nochmal“, „Leichter“,
+  „Erklären“, „Überspringen“, „Beenden“; alles gibt es auch als Knopf.
+  Solange die App spricht, hört sie weg. Die Kamera wird nicht gebraucht.
+- Das Protokoll zeigt einen Wochenkalender, Rekorde und alle Trainings. Sterne
+  gibt es fürs Mitmachen: je Übung nach 1, 5 und 15 Trainings.
+
 ## Starten
 
 ```bash
@@ -245,6 +260,7 @@ flutter test     # Logik- und Widget-Tests
 | `lib/blitzrechnen/` | Blitzrechnen |
 | `lib/bewegung/` | Grundlage der Bewegungsspiele: Kamera, Körperpunkte, Sprünge, Sprachsteuerung |
 | `lib/puck/` | Puck-Duell |
+| `lib/zirkel/` | Zirkeltraining |
 | `lib/duell/` | Verbindung zweier Geräte im WLAN |
 | `lib/profile/` | Spielerprofile, Mustercode, Eltern-Bereich, Spielstände pro Profil |
 | `lib/audio/` | Musik, Soundeffekte und Sprachausgabe |

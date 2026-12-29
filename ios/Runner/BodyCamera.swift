@@ -48,7 +48,7 @@ final class BodyCamera: NSObject, FlutterStreamHandler, AVCaptureVideoDataOutput
           self.session.startRunning()
         }
         DispatchQueue.main.async {
-          UIApplication.shared.isIdleTimerDisabled = self.ready
+          ScreenAwake.hold("kamera", self.ready)
           result(self.ready ? nil : "missing")
         }
       }
@@ -56,7 +56,7 @@ final class BodyCamera: NSObject, FlutterStreamHandler, AVCaptureVideoDataOutput
   }
 
   private func stop() {
-    UIApplication.shared.isIdleTimerDisabled = false
+    ScreenAwake.hold("kamera", false)
     queue.async { if self.session.isRunning { self.session.stopRunning() } }
   }
 

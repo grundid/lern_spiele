@@ -18,5 +18,28 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VoiceEar") {
       VoiceEar.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ScreenAwake") {
+      ScreenAwake.register(with: registrar)
+    }
+  }
+}
+
+/// Hält den Bildschirm an, solange ihn noch jemand braucht. Nur auf dem
+/// Haupt-Thread benutzen.
+enum ScreenAwake {
+  private static var holders: Set<String> = []
+
+  static func hold(_ who: String, _ on: Bool) {
+    if on { holders.insert(who) } else { holders.remove(who) }
+    UIApplication.shared.isIdleTimerDisabled = !holders.isEmpty
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    FlutterMethodChannel(name: "lernspiele/wach", binaryMessenger: registrar.messenger())
+      .setMethodCallHandler { call, result in
+        guard call.method == "hold" else { return result(FlutterMethodNotImplemented) }
+        hold("app", call.arguments as? Bool ?? false)
+        result(nil)
+      }
   }
 }

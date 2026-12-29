@@ -17,6 +17,7 @@ import '../schiebepuzzle/slide_progress.dart';
 import '../tierdoku/tierdoku_progress.dart';
 import '../wordsearch/word_progress.dart';
 import '../zahlenjagd/hunt_progress.dart';
+import '../zirkel/circuit_store.dart';
 import 'profile_store.dart';
 
 /// Alle Spielstände eines Spielers.
@@ -38,6 +39,7 @@ class PlayerData {
     required this.jackProgress,
     required this.beamProgress,
     required this.puckProgress,
+    required this.circuit,
     required this.dictation,
   });
 
@@ -59,6 +61,7 @@ class PlayerData {
     JackProgress? jackProgress,
     BeamProgress? beamProgress,
     PuckProgress? puckProgress,
+    CircuitStore? circuit,
     DictationStore? dictation,
   }) =>
       PlayerData(
@@ -78,6 +81,7 @@ class PlayerData {
         jackProgress: jackProgress ?? JackProgress.inMemory(),
         beamProgress: beamProgress ?? BeamProgress.inMemory(),
         puckProgress: puckProgress ?? PuckProgress.inMemory(),
+        circuit: circuit ?? CircuitStore.inMemory(),
         dictation: dictation ?? DictationStore.inMemory(),
       );
 
@@ -102,6 +106,7 @@ class PlayerData {
       jackProgress: await JackProgress.load(prefix: prefix),
       beamProgress: await BeamProgress.load(prefix: prefix),
       puckProgress: await PuckProgress.load(prefix: prefix),
+      circuit: await CircuitStore.load(prefix: prefix),
       dictation: await DictationStore.load(prefix: prefix),
     );
     data.traceProgress.name ??= profile.name;
@@ -124,6 +129,7 @@ class PlayerData {
   final JackProgress jackProgress;
   final BeamProgress beamProgress;
   final PuckProgress puckProgress;
+  final CircuitStore circuit;
   final DictationStore dictation;
 
   Listenable get listenable => Listenable.merge([
@@ -143,6 +149,7 @@ class PlayerData {
         jackProgress,
         beamProgress,
         puckProgress,
+        circuit,
         dictation,
       ]);
 }

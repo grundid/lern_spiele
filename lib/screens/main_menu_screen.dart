@@ -59,6 +59,8 @@ import '../putzbot/putzbot_levels.dart';
 import '../putzbot/putzbot_progress.dart';
 import '../putzbot/putzbot_screen.dart';
 import '../putzbot/putzbot_select.dart';
+import '../zirkel/circuit_home_screen.dart';
+import '../zirkel/figure.dart';
 import 'level_select_screen.dart';
 
 /// Die Gruppen im Hauptmenü, in dieser Reihenfolge.
@@ -314,7 +316,7 @@ class MainMenuScreen extends StatelessWidget {
         maxStars: putzbotLevels.length * 3,
         open: () => PutzbotWorldScreen(progress: putzbotProgress, sound: sound),
       ),
-      // Bewegungsspiele brauchen die Körpererkennung von iPad und iPhone.
+      // Diese Spiele brauchen die Körpererkennung von iPad und iPhone.
       if (BodySource.supported) ...[
         _GameEntry(
           category: _Category.movement,
@@ -351,6 +353,17 @@ class MainMenuScreen extends StatelessWidget {
           ),
         ),
       ],
+      _GameEntry(
+        category: _Category.movement,
+        title: 'Zirkeltraining',
+        description: 'Stell dir dein eigenes Training zusammen!',
+        art: const CircuitArt(),
+        colors: const [Color(0xFF81C784), Color(0xFF1B4D4A)],
+        // Sterne fürs Mitmachen, je Übung bis zu drei.
+        stars: player.circuit.totalStars,
+        maxStars: player.circuit.maxStars,
+        open: () => CircuitHomeScreen(store: player.circuit, sound: sound),
+      ),
     ];
   }
 

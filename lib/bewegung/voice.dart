@@ -33,6 +33,10 @@ abstract class VoiceEar {
 
   Future<VoiceProblem?> start(List<String> hints);
   Future<void> stop();
+
+  /// Hört kurz weg, z. B. solange die App selbst spricht; das Mikrofon
+  /// bleibt an. Danach beginnt ein neuer Satz. Jeder Start hebt das auf.
+  Future<void> mute(bool on);
 }
 
 /// Die Spracherkennung von iPadOS und iOS (ios/Runner/VoiceEar.swift), nur
@@ -76,6 +80,16 @@ class DeviceEar implements VoiceEar {
     if (!exists) return;
     try {
       await _method.invokeMethod<void>('stop');
+    } on MissingPluginException {
+      exists = false;
+    }
+  }
+
+  @override
+  Future<void> mute(bool on) async {
+    if (!exists) return;
+    try {
+      await _method.invokeMethod<void>('mute', on);
     } on MissingPluginException {
       exists = false;
     }
@@ -155,9 +169,8 @@ class MotionWish<T extends MoveTier> {
   }
 }
 
-/// Hört zu, solange die Seite vorn ist und [active] gilt, und zeigt das mit
-/// einem Mikrofon an. Ein Tipp darauf schaltet das Zuhören aus und an.
-class VoiceBar<T extends MoveTier> extends StatefulWidget {
+/// Die Sprachsteuerung der Bewegungsspiele.
+class VoiceBar<T extends MoveTier> extends StatelessWidget {
   const VoiceBar({
     super.key,
     required this.progress,
@@ -176,16 +189,55 @@ class VoiceBar<T extends MoveTier> extends StatefulWidget {
   final bool active;
 
   @override
-  State<VoiceBar<T>> createState() => _VoiceBarState<T>();
+  Widget build(BuildContext context) => VoiceListener(
+        words: () => MotionWish.hints(progress),
+        hint: hint,
+        active: active,
+        onText: (text) {
+          final wish = MotionWish.parse<T>(text, progress.tiers);
+          return wish != null && onWish(wish);
+        },
+      );
 }
 
-class _VoiceBarState<T extends MoveTier> extends State<VoiceBar<T>>
+/// Hört zu, solange die Seite vorn ist und [active] gilt, und zeigt das mit
+/// einem Mikrofon an. Ein Tipp darauf schaltet das Zuhören aus und an.
+class VoiceListener extends StatefulWidget {
+  const VoiceListener({
+    super.key,
+    required this.words,
+    required this.hint,
+    required this.onText,
+    this.active = true,
+    this.muted = false,
+    this.patience = const Duration(minutes: 3),
+  });
+
+  /// Wörter, mit denen die Erkennung rechnen soll.
+  final List<String> Function() words;
+
+  /// Was man sagen kann.
+  final String hint;
+
+  /// Bekommt jeden fertigen Satz. Liefert false, wenn er kein passender
+  /// Befehl ist.
+  final bool Function(String text) onText;
+  final bool active;
+
+  /// Hört weg, ohne das Mikrofon auszuschalten.
+  final bool muted;
+
+  /// Nach so langer Zeit ohne Befehl geht das Mikrofon von allein aus.
+  final Duration patience;
+
+  @override
+  State<VoiceListener> createState() => _VoiceListenerState();
+}
+
+class _VoiceListenerState extends State<VoiceListener>
     with WidgetsBindingObserver {
   /// So lange muss ein Satz unverändert sein, dann gilt er.
   static const _settle = Duration(milliseconds: 500);
-
-  /// Danach geht das Mikrofon von allein aus.
-  static const _patience = Duration(minutes: 3);
 
   /// Beim Seitenwechsel startet die neue Leiste, bevor die alte aufhört; nur
   /// die zuletzt gestartete darf das Mikrofon ausschalten.
@@ -215,8 +267,13 @@ class _VoiceBarState<T extends MoveTier> extends State<VoiceBar<T>>
   }
 
   @override
-  void didUpdateWidget(VoiceBar<T> old) {
+  void didUpdateWidget(VoiceListener old) {
     super.didUpdateWidget(old);
+    if (old.muted != widget.muted && _listening) {
+      _heard = '';
+      _settled?.cancel();
+      _ear.mute(widget.muted);
+    }
     _sync();
   }
 
@@ -247,17 +304,18 @@ class _VoiceBarState<T extends MoveTier> extends State<VoiceBar<T>>
   Future<void> _start() async {
     _owner = this;
     _heard = '';
-    final problem = await _ear.start(MotionWish.hints(widget.progress));
+    final problem = await _ear.start(widget.words());
     if (!mounted || !_wanted || _owner != this) return;
     setState(() {
       _problem = problem;
       _listening = problem == null;
     });
     if (problem != null) return;
+    if (widget.muted) _ear.mute(true);
     _texts?.cancel();
     _texts = _ear.texts.listen(_onText, onError: _onError);
     _tired?.cancel();
-    _tired = Timer(_patience, _toggle);
+    _tired = Timer(widget.patience, _toggle);
   }
 
   void _stop() {
@@ -286,13 +344,13 @@ class _VoiceBarState<T extends MoveTier> extends State<VoiceBar<T>>
   }
 
   void _onText(String text) {
+    if (widget.muted) return;
     setState(() => _heard = text);
     _settled?.cancel();
     _settled = Timer(_settle, () {
-      final wish = MotionWish.parse<T>(text, widget.progress.tiers);
-      if (wish == null || !widget.onWish(wish) || !mounted) return;
+      if (!widget.onText(text) || !mounted) return;
       _tired?.cancel();
-      _tired = Timer(_patience, _toggle);
+      _tired = Timer(widget.patience, _toggle);
     });
   }
 
