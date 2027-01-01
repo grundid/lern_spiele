@@ -4,17 +4,15 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Fortschritt im Wort-Bild-Memory: Sterne pro Level. Ein Level ist offen,
-/// wenn das davor geschafft ist.
-class PictureProgress extends ChangeNotifier {
-  PictureProgress._(this._prefs, this._storageKey);
+/// Fortschritt eines Spiels: Sterne pro Level. Ein Level ist offen, wenn das
+/// davor geschafft ist.
+class LevelProgress extends ChangeNotifier {
+  LevelProgress._(this._prefs, this._storageKey);
 
   /// Für Tests: ohne Speicherung.
-  PictureProgress.inMemory()
+  LevelProgress.inMemory()
       : _prefs = null,
-        _storageKey = _baseKey;
-
-  static const _baseKey = 'wortbild_v1';
+        _storageKey = '';
 
   /// Speicherschlüssel, mit dem Präfix des Spielerprofils.
   final String _storageKey;
@@ -22,9 +20,10 @@ class PictureProgress extends ChangeNotifier {
   final SharedPreferences? _prefs;
   final Map<int, int> _stars = {};
 
-  static Future<PictureProgress> load({String prefix = ''}) async {
+  /// [game] ist der feste Name des Spiels im Speicher, z. B. „wortbild_v1“.
+  static Future<LevelProgress> load(String game, {String prefix = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final progress = PictureProgress._(prefs, '$prefix$_baseKey');
+    final progress = LevelProgress._(prefs, '$prefix$game');
     progress._read();
     return progress;
   }

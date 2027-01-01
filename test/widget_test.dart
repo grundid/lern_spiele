@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ein_mal_eins/audio/sound_service.dart';
+import 'package:ein_mal_eins/buchstaben/letter_level_screen.dart';
 import 'package:ein_mal_eins/buchstaben/letter_progress.dart';
+import 'package:ein_mal_eins/diktat/dictation_lists_screen.dart';
 import 'package:ein_mal_eins/farbenlabor/lab_levels.dart';
 import 'package:ein_mal_eins/main.dart';
 import 'package:ein_mal_eins/profile/player_data.dart';
@@ -19,7 +21,7 @@ void main() {
     expect(find.text('Was möchtest du spielen?'), findsOneWidget);
     // Die Kacheln zählen die Sterne aller Spiele der Kategorie zusammen.
     expect(find.text('0 / 153'), findsOneWidget);
-    expect(find.text('0 / 354'), findsOneWidget);
+    expect(find.text('0 / 363'), findsOneWidget);
     expect(find.text('0 / 375'), findsOneWidget);
     expect(find.text('Sternenflug'), findsNothing);
 
@@ -395,6 +397,34 @@ void main() {
     await tester.tap(find.byTooltip('Zur Übersicht'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Master'), findsOneWidget);
+  });
+
+  testWidgets('Spielebilder verdecken die Sterne der Kategorie nicht',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    for (final (size, ratio) in [
+      (const Size(2360, 1640), 2.0),
+      (const Size(1640, 2360), 2.0),
+      (const Size(1206, 2622), 3.0),
+      (const Size(2622, 1206), 3.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await tester.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        home: MainMenuScreen(
+          player: PlayerData.inMemory(),
+          sound: SoundService.disabled(),
+        ),
+      ));
+      expect(tester.takeException(), isNull, reason: '$size');
+      final stars = tester.getRect(find.text('0 / 363'));
+      for (final art in [LetterArt, DictationArt]) {
+        expect(tester.getRect(find.byType(art)).bottom,
+            lessThanOrEqualTo(stars.top),
+            reason: '$size $art');
+      }
+    }
   });
 }
 
