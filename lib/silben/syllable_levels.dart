@@ -183,15 +183,62 @@ class SyllableLevel {
   final List<String> syllables;
 }
 
+/// Wie leicht sich zwei Silben beim Hören verwechseln lassen: 100 für
+/// weich und hart oder m und n (do/to, me/ne), 20 für ähnliche Laute
+/// (del/gel), 1 für einen bloßen Reim (ma/la), sonst 0.
+int syllableLikeness(String a, String b) {
+  final vowel = RegExp('[aeiou]');
+  final (i, j) = (a.indexOf(vowel), b.indexOf(vowel));
+  if (a.substring(i) != b.substring(j)) return 0;
+  if (i == 0 || j == 0) return 1;
+  // Der Rest des Anlauts muss gleich sein: kro/tro ja, bie/flie nein.
+  if (a.substring(1, i) != b.substring(1, j)) return 1;
+  bool both(String sounds) => sounds.contains(a[0]) && sounds.contains(b[0]);
+  if (const ['bp', 'dt', 'gk', 'mn'].any(both)) return 100;
+  if (const ['bdg', 'ptk', 'fw', 'sz'].any(both)) return 20;
+  return 1;
+}
+
+/// Teilt die Silben so auf zwei Level auf, dass sie sich darin möglichst
+/// wenig ähneln.
+List<List<String>> splitSyllables(List<String> all) {
+  final n = all.length;
+  final likeness = [
+    for (final a in all) [for (final b in all) syllableLikeness(a, b)],
+  ];
+  var best = <List<int>>[];
+  int? bestCost;
+  // Jede Zahl steht für eine Aufteilung; die erste Silbe bleibt vorn.
+  for (var mask = 1; mask < 1 << n; mask += 2) {
+    final halves = [
+      for (final bit in [1, 0])
+        [
+          for (var i = 0; i < n; i++)
+            if (mask >> i & 1 == bit) i
+        ],
+    ];
+    if (halves[0].length != (n + 1) ~/ 2) continue;
+    var cost = 0;
+    for (final half in halves) {
+      for (final i in half) {
+        for (final j in half) {
+          if (i < j) cost += likeness[i][j];
+        }
+      }
+    }
+    if (bestCost == null || cost < bestCost) (best, bestCost) = (halves, cost);
+  }
+  return [
+    for (final half in best) [for (final i in half) all[i]],
+  ];
+}
+
 /// Alle Level: je Stufe zweimal Memory, dann Wörter bauen und lesen.
 final List<SyllableLevel> syllableLevels = [
   for (final stage in syllableStages) ...[
-    // Abwechselnd verteilt, damit ähnliche Silben (rei, mei) eher getrennt
-    // liegen.
     if (stage.newSyllables case final s when s.isNotEmpty)
-      for (final half in [0, 1])
-        SyllableLevel(stage, SyllableTask.memory,
-            [for (var i = half; i < s.length; i += 2) s[i]]),
+      for (final half in splitSyllables(s))
+        SyllableLevel(stage, SyllableTask.memory, half),
     SyllableLevel(stage, SyllableTask.build),
     SyllableLevel(stage, SyllableTask.read),
   ],

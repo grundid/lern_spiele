@@ -45,7 +45,8 @@ class BuildGame extends WordGame {
     deal();
   }
 
-  /// Silben zur Auswahl, zwei davon gehören nicht zum Wort.
+  /// Silben zur Auswahl, zwei davon gehören nicht zum Wort. Sie klingen
+  /// auch nicht ähnlich: kein „do“ beim Foto.
   List<String> tiles = [];
 
   /// Schon benutzte Kacheln, in der Reihenfolge des Wortes.
@@ -56,6 +57,7 @@ class BuildGame extends WordGame {
     used.clear();
     final others = {for (final w in stage.knownWords) ...w.syllables}
         .difference(word.syllables.toSet())
+        .where((o) => word.syllables.every((s) => syllableLikeness(o, s) < 20))
         .toList()
       ..shuffle(random);
     tiles = [...word.syllables, ...others.take(2)]..shuffle(random);

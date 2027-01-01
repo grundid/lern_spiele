@@ -51,6 +51,46 @@ void main() {
     expect(syllableStages.last.newSyllables, isEmpty);
   });
 
+  test('ähnlich klingende Silben liegen nicht im selben Memory', () {
+    expect(syllableLikeness('do', 'to'), 100);
+    expect(syllableLikeness('me', 'ne'), 100);
+    expect(syllableLikeness('del', 'gel'), 20);
+    expect(syllableLikeness('ma', 'la'), 1);
+    expect(syllableLikeness('do', 'ta'), 0);
+    for (final l in syllableLevels) {
+      for (final a in l.syllables) {
+        for (final b in l.syllables) {
+          if (a == b) continue;
+          // „del, gel, bel“ in Stufe 8 passen nicht ganz getrennt in zwei
+          // Level.
+          expect(
+              syllableLikeness(a, b), lessThan(l.stage.number == 8 ? 21 : 20),
+              reason: '$a/$b');
+        }
+      }
+    }
+  });
+
+  test('Wörter bauen: falsche Silben klingen nicht ähnlich', () {
+    for (final stage in syllableStages) {
+      for (var seed = 0; seed < 20; seed++) {
+        final g = BuildGame(stage, seed: seed);
+        while (true) {
+          final own = g.word.syllables;
+          final wrong = g.tiles.where((t) => !own.contains(t));
+          expect(wrong, hasLength(2));
+          for (final w in wrong) {
+            for (final s in own) {
+              expect(syllableLikeness(w, s), lessThan(20), reason: '$w/$s');
+            }
+          }
+          if (g.round == g.total - 1) break;
+          g.next();
+        }
+      }
+    }
+  });
+
   test('Wörter bauen: Reihenfolge, Fehler, doppelte Silben', () {
     for (final stage in syllableStages) {
       final g = BuildGame(stage, seed: 2);
