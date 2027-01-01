@@ -24,13 +24,11 @@ class ColoringField {
   /// Die Fläche in ihrer Farbe, bis unter die Linien, sonst durchsichtig.
   final ui.Image image;
 
-  void draw(Canvas canvas, [double opacity = 1]) => canvas.drawImageRect(
+  void draw(Canvas canvas) => canvas.drawImageRect(
         image,
         Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
         bounds,
-        Paint()
-          ..filterQuality = FilterQuality.low
-          ..color = Color.fromRGBO(0, 0, 0, opacity),
+        Paint()..filterQuality = FilterQuality.low,
       );
 }
 

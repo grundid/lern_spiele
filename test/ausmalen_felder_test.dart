@@ -6,6 +6,7 @@ import 'package:ein_mal_eins/ausmalen/coloring_data.dart';
 import 'package:ein_mal_eins/ausmalen/coloring_fields.dart';
 import 'package:ein_mal_eins/ausmalen/coloring_paint_screen.dart';
 import 'package:ein_mal_eins/ausmalen/coloring_sheet.dart';
+import 'package:ein_mal_eins/main.dart' show lernspieleTheme;
 import 'package:ein_mal_eins/nachspuren/trace_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,7 @@ void main() {
 
       Future<void> open() async {
         await tester.pumpWidget(MaterialApp(
+          theme: lernspieleTheme,
           home: ColoringPaintScreen(
             key: UniqueKey(),
             data: data,
@@ -128,8 +130,11 @@ void main() {
         }
       }
 
+      Rect? place;
       Future<void> tap(int spot) async {
         final rect = tester.getRect(find.byKey(const ValueKey('ausmalbild')));
+        // Das Bild bleibt stehen, egal wie lang der Hinweis darüber ist.
+        expect(rect, place ??= rect);
         final s = picture.spots[spot];
         await tester
             .tapAt(rect.topLeft + Offset(s.x, s.y) * (rect.width / data.width));
@@ -162,12 +167,9 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await open();
       expect(find.text('Hier geht es weiter!'), findsOneWidget);
-      await tester.tap(find.byTooltip('Felder zeigen'));
-      await tester.pump();
       for (final color in picture.colors) {
         await tester.tap(pen(color));
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.byTooltip('Felder zeigen'));
         for (final (i, s) in picture.spots.indexed) {
           if (s.color == color) await tap(i);
         }

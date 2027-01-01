@@ -7,6 +7,7 @@ import 'package:ein_mal_eins/ausmalen/coloring_screen.dart';
 import 'package:ein_mal_eins/ausmalen/coloring_sheet.dart';
 import 'package:ein_mal_eins/buchstaben/letter_level_screen.dart';
 import 'package:ein_mal_eins/buchstaben/letter_levels.dart';
+import 'package:ein_mal_eins/main.dart' show lernspieleTheme;
 import 'package:ein_mal_eins/nachspuren/trace_progress.dart';
 import 'package:ein_mal_eins/nachspuren/trace_screen.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +52,15 @@ void main() {
           expect(used.containsAll({'I', 'L'}), isFalse);
         }
       }
+    }
+  });
+
+  test('kaum unterscheidbare Paare teilen sich eine Farbe', () {
+    for (final l in ['C', 'I', 'J', 'L', 'S', 'V', 'Y']) {
+      expect(signsOf(l), ['$l${l.toLowerCase()}']);
+    }
+    for (final l in ['A', 'E', 'G', 'M', 'R']) {
+      expect(signsOf(l), [l, l.toLowerCase()]);
     }
   });
 
@@ -100,6 +110,7 @@ void main() {
         progress.completeLevel(n, 2);
       }
       await tester.pumpWidget(MaterialApp(
+        theme: lernspieleTheme,
         key: UniqueKey(),
         home: ColoringSelectScreen(
             progress: progress, sound: SoundService.disabled()),
@@ -107,15 +118,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ausmalblätter'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Affe'));
+      final picture = find.byKey(const ValueKey('ausmalbild'));
+      for (var i = 0; i < 100 && picture.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      // Zuerst kommt das Bild zum Ausmalen, das Blatt erst über den Drucker.
+      expect(picture, findsOneWidget);
+      expect(find.text('Drucken'), findsNothing);
+      await tester.tap(find.byTooltip('Blatt ausdrucken'));
       await tester.pumpAndSettle();
       expect(find.text('Drucken'), findsOneWidget);
       expect(find.textContaining('Noch nicht nachgespurt'), findsNothing);
+      // Dunkle Schrift auf den hellen Knöpfen, auch im dunklen Farbschema.
+      for (final label in [
+        'Bunte Stifte',
+        'Schwarz-weiß',
+        'Andere Buchstaben'
+      ]) {
+        final style = tester
+            .widget<RichText>(find.descendant(
+                of: find.text(label), matching: find.byType(RichText)))
+            .text
+            .style!;
+        expect(style.color!.computeLuminance(), lessThan(.2), reason: label);
+      }
       await tester.ensureVisible(find.text('Schwarz-weiß'));
       await tester.tap(find.text('Schwarz-weiß'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Andere Buchstaben'));
-      await tester.tap(find.text('Andere Buchstaben'));
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.text('Andere Buchstaben'));
+        await tester.pumpAndSettle();
+      }
+      final shown = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .whereType<SheetPainter>()
+          .single
+          .signs;
+      await tester.tap(find.byTooltip('Zurück zum Ausmalen'));
       await tester.pumpAndSettle();
+      // Die Stifte haben jetzt dieselben Buchstaben wie das Blatt.
+      for (final MapEntry(:key, :value) in shown.entries) {
+        expect(
+            find.bySemanticsLabel(
+                'Stift $key, ${value.split('').join(' und ')}'),
+            findsOneWidget);
+      }
+      await tester.tap(find.byTooltip('Zurück'));
+      await tester.pumpAndSettle();
+      expect(find.text('Such dir ein Bild aus!'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });
@@ -132,6 +187,7 @@ void main() {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       await tester.pumpWidget(MaterialApp(
+        theme: lernspieleTheme,
         key: UniqueKey(),
         home: LetterLevelScreen(
           title: 'Nachspuren',

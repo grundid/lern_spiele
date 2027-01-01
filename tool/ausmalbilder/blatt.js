@@ -34,7 +34,7 @@ function felder(R) {
 }
 // Diese Buchstaben sehen groß und klein gleich aus. Einzeln im Feld sind sie
 // nicht zu unterscheiden, deshalb teilen sich beide eine Farbe.
-const GLEICH = 'CKOPSUVWXZÖÜ';
+const GLEICH = 'CIJKLOPSUVWXYZÖÜ';
 const messer = document.createElement('canvas').getContext('2d');
 // Breite und Mitte (über der Grundlinie) eines Textes bei Schriftgröße 1.
 function maße(t) { messer.font = '100px G'; const b = messer.measureText(t); return { breit: b.width / 100, mitte: (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 200 }; }

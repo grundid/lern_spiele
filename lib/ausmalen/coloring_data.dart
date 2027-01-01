@@ -267,9 +267,9 @@ class ColoringData {
   final GlyphFont dots;
 }
 
-/// Diese Buchstaben sehen groß und klein gleich aus. Einzeln in einem Feld
+/// Diese Buchstaben sehen groß und klein (fast) gleich aus. Einzeln in einem Feld
 /// sind sie nicht zu unterscheiden, deshalb teilen sich beide eine Farbe.
-const sameUpperLower = 'CKOPSUVWXZÖÜ';
+const sameUpperLower = 'CIJKLOPSUVWXYZÖÜ';
 
 /// Damit füllen wir auf, solange noch zu wenige Buchstaben geübt sind.
 const starterLetters = ['A', 'E', 'L', 'M', 'O', 'N', 'T', 'S', 'R', 'D'];

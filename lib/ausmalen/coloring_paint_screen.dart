@@ -12,12 +12,12 @@ import '../nachspuren/trace_screen.dart' show traceBackground;
 import '../widgets/audio_toggles.dart';
 import 'coloring_data.dart';
 import 'coloring_fields.dart';
+import 'coloring_print_screen.dart';
 import 'coloring_sheet.dart';
 
 const _paper = Color(0xFFFFF8E7);
 const _dark = Color(0xFF263238);
 const _fillTime = Duration(milliseconds: 450);
-const _hintTime = Duration(milliseconds: 1800);
 
 /// Malen nach Buchstaben: Stift wählen und alle Felder mit seinem Buchstaben
 /// antippen. Der Stand wird nach jedem Feld gespeichert.
@@ -26,7 +26,7 @@ class ColoringPaintScreen extends StatefulWidget {
     super.key,
     required this.data,
     required this.picture,
-    required this.signs,
+    this.signs,
     required this.progress,
     required this.sound,
   });
@@ -34,8 +34,8 @@ class ColoringPaintScreen extends StatefulWidget {
   final ColoringData data;
   final ColoringPicture picture;
 
-  /// Zeichen je Farbe.
-  final Map<String, String> signs;
+  /// Zeichen je Farbe; sonst die des angefangenen Bildes oder neu gemischt.
+  final Map<String, String>? signs;
   final TraceProgress progress;
   final SoundService sound;
 
@@ -51,6 +51,7 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
   final _repaint = ValueNotifier(0);
   late final Ticker _ticker = createTicker(_tick);
 
+  late Map<String, String> _signs;
   ColoringFields? _fields;
   late ui.Picture _base;
 
@@ -59,7 +60,6 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
 
   /// Felder, in denen sich die Farbe gerade ausbreitet: Ort und Beginn.
   final Map<int, (Offset, DateTime)> _spreading = {};
-  DateTime? _hintSince;
   String? _pen;
   String _message = _start;
   int _wrongInRow = 0;
@@ -75,11 +75,50 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
   @override
   void initState() {
     super.initState();
+    _signs = widget.signs ?? _chooseSigns();
     final recorder = ui.PictureRecorder();
     drawPicture(CanvasSurface(Canvas(recorder)), widget.data, picture,
         fillOf: (i) => picture.parts[i].fill ?? 0xFFFFFFFF);
     _base = recorder.endRecording();
     _load();
+  }
+
+  /// Ein angefangenes Bild behält seine Buchstaben.
+  Map<String, String> _chooseSigns() {
+    final saved = widget.progress.coloringFor(picture.letter);
+    if (saved != null &&
+        saved.done.isNotEmpty &&
+        saved.signs.keys.toSet().containsAll(picture.colors)) {
+      return saved.signs;
+    }
+    return mixSigns(picture, practisedLetters(widget.progress), Random());
+  }
+
+  /// Öffnet das Blatt zum Ausdrucken, mit denselben Buchstaben.
+  void _openPrint() {
+    widget.sound.stopSpeaking();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ColoringPrintScreen(
+          data: widget.data,
+          picture: picture,
+          signs: _signs,
+          progress: widget.progress,
+          onSigns: (signs) {
+            setState(() {
+              _signs = signs;
+              if (!_finished) {
+                _pen = null;
+                _suggested = null;
+                _message = _start;
+              }
+            });
+            _repaint.value++;
+            if (_done.isNotEmpty && !_finished) _save();
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -97,12 +136,9 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
         }
       }
     });
-    if (_done.isEmpty) {
-      widget.sound.say(_start, interrupt: true);
-    } else {
-      _message = 'Hier geht es weiter!';
-      widget.sound.say(_message, interrupt: true);
-    }
+    if (_done.isNotEmpty) setState(() => _message = 'Hier geht es weiter!');
+    final name = letterNames[picture.letter.toLowerCase()]!;
+    widget.sound.say('$name wie ${picture.word}. $_message', interrupt: true);
   }
 
   @override
@@ -120,10 +156,7 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
   void _tick(Duration _) {
     final now = DateTime.now();
     _spreading.removeWhere((_, s) => now.difference(s.$2) > _fillTime);
-    if (_hintSince != null && now.difference(_hintSince!) > _hintTime) {
-      _hintSince = null;
-    }
-    if (_spreading.isEmpty && _hintSince == null) _ticker.stop();
+    if (_spreading.isEmpty) _ticker.stop();
     _repaint.value++;
   }
 
@@ -142,14 +175,14 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
 
   void _choose(String color) {
     widget.sound.play(Sfx.tick);
-    widget.sound.say(spokenSign(widget.signs[color]!), interrupt: true);
+    widget.sound.say(spokenSign(_signs[color]!), interrupt: true);
     setState(() {
       _pen = color;
       _suggested = null;
       _wrongInRow = 0;
       _message = _left(color) == 0
           ? 'Mit diesem Stift bist du fertig.'
-          : 'Male alle Felder mit ${widget.signs[color]!.split('').join(' und ')} aus!';
+          : 'Male alle Felder mit ${_signs[color]!.split('').join(' und ')} aus!';
     });
   }
 
@@ -209,7 +242,7 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
           (Offset(picture.spots[i].x, picture.spots[i].y) - p).distance;
       return d(a) <= d(b) ? a : b;
     });
-    final letter = spotLetter(picture, widget.signs, spot);
+    final letter = spotLetter(picture, _signs, spot);
     _wrongInRow++;
     widget.sound.play(Sfx.wrong);
     widget.sound.say('Hier steht ein ${spokenSign(letter)}.', interrupt: true);
@@ -225,23 +258,12 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
     }
   }
 
-  void _hint() {
-    if (_pen == null || _left(_pen!) == 0) {
-      setState(() => _message = 'Nimm zuerst einen anderen Stift!');
-      widget.sound.say(_message, interrupt: true);
-      return;
-    }
-    _hintSince = DateTime.now();
-    _view.value = Matrix4.identity();
-    _animate();
-  }
-
   void _save() {
     final fields = _fields!.fields;
     widget.progress.saveColoring(
       picture.letter,
       SavedColoring(
-        widget.signs,
+        _signs,
         {
           if (!_finished)
             for (final f in _done) ...fields[f].spots,
@@ -281,7 +303,7 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
               padding: EdgeInsets.fromLTRB(pad, unit, pad, pad),
               child: Column(
                 children: [
-                  _header(unit),
+                  _header(unit, narrow: c.maxWidth < 600),
                   SizedBox(height: unit),
                   Expanded(
                     child: wide
@@ -309,8 +331,29 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
     );
   }
 
-  Widget _header(double unit) {
-    return Row(
+  /// Auf schmalen Bildschirmen steht der Hinweis unter den Symbolen.
+  Widget _header(double unit, {required bool narrow}) {
+    final size = unit * (narrow ? 4.4 : 3.6);
+    // Immer Platz für zwei Zeilen, damit das Bild beim Textwechsel nicht
+    // springt.
+    final message = SizedBox(
+      height: size * 2.5,
+      child: Center(
+        child: Text(
+          _message,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: size,
+            height: 1.2,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+    final icons = Row(
       children: [
         IconButton(
           tooltip: 'Zurück',
@@ -319,29 +362,18 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        Expanded(
-          child: Text(
-            _message,
-            textAlign: TextAlign.center,
-            maxLines: 3,
-            style: TextStyle(
-              fontSize: unit * 3.6,
-              height: 1.2,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Felder zeigen',
-          iconSize: unit * 6,
-          color: const Color(0xFFFFD54F),
-          onPressed: _fields == null || _finished ? null : _hint,
-          icon: const Icon(Icons.lightbulb_rounded),
-        ),
+        Expanded(child: narrow ? const SizedBox() : message),
         AudioToggles(sound: widget.sound, size: unit * 6),
+        IconButton(
+          tooltip: 'Blatt ausdrucken',
+          iconSize: unit * 6,
+          color: Colors.white,
+          onPressed: _openPrint,
+          icon: const Icon(Icons.print_rounded),
+        ),
       ],
     );
+    return narrow ? Column(children: [icons, message]) : icons;
   }
 
   Widget _picture() {
@@ -401,7 +433,7 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
   }
 
   Widget _penCard(String color, double unit) {
-    final sign = widget.signs[color]!;
+    final sign = _signs[color]!;
     final selected = color == _pen;
     final left = _left(color);
     final ready = _fields != null && left == 0;
@@ -505,11 +537,7 @@ class _ColoringPaintScreenState extends State<ColoringPaintScreen>
               ),
             ),
             const SizedBox(height: 14),
-            button('Anderes Bild', () {
-              Navigator.of(context)
-                ..pop()
-                ..pop();
-            }),
+            button('Anderes Bild', () => Navigator.of(context).pop()),
             const SizedBox(height: 10),
             button('Nochmal malen', _restart),
           ],
@@ -559,19 +587,8 @@ class _PaintPainter extends CustomPainter {
       if (t > .5) hidden.addAll(f.spots);
     }
 
-    final hint = state._hintSince;
-    if (hint != null) {
-      final t = now.difference(hint).inMilliseconds / _hintTime.inMilliseconds;
-      final glow = pow(sin(t.clamp(0, 1) * pi * 3), 2) * .7;
-      for (final (i, f) in fields.indexed) {
-        if (f.color == state._pen && !state._done.contains(i)) {
-          f.draw(canvas, glow.toDouble());
-        }
-      }
-    }
     drawLinesOver(canvas, state._base, Size(data.width, data.height));
-    drawSpots(CanvasSurface(canvas), data, picture, state.widget.signs,
-        skip: hidden);
+    drawSpots(CanvasSurface(canvas), data, picture, state._signs, skip: hidden);
   }
 
   @override
