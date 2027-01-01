@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../widgets/level_finish.dart';
 import 'word_game.dart';
 import 'word_levels.dart';
 import 'word_progress.dart';
@@ -73,9 +74,10 @@ class WordGameScreen extends StatefulWidget {
 }
 
 class _WordGameScreenState extends State<WordGameScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late WordGame _game;
   late final AnimationController _pulse;
+  late final LevelFinish _finish;
   final List<Timer> _timers = [];
   late final Timer _clock;
 
@@ -87,6 +89,7 @@ class _WordGameScreenState extends State<WordGameScreen>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
+    _finish = LevelFinish(widget.sound, vsync: this);
     widget.sound.music(on: true);
     _clock = Timer.periodic(
       const Duration(seconds: 1),
@@ -101,6 +104,7 @@ class _WordGameScreenState extends State<WordGameScreen>
       t.cancel();
     }
     _pulse.dispose();
+    _finish.dispose();
     _game.dispose();
     widget.sound.music(on: false);
     widget.sound.stopSpeaking();
@@ -123,15 +127,7 @@ class _WordGameScreenState extends State<WordGameScreen>
   void _onFinished() {
     widget.progress.completeLevel(widget.level.number, _game.stars);
     widget.sound.music(on: false);
-    _timers.add(Timer(const Duration(milliseconds: 700), () {
-      widget.sound.play(Sfx.levelDone);
-      for (var i = 0; i < _game.stars; i++) {
-        _timers.add(Timer(
-          Duration(milliseconds: 1100 + i * 280),
-          () => widget.sound.play(Sfx.star),
-        ));
-      }
-    }));
+    _finish.start();
   }
 
   void _hint() {
@@ -150,6 +146,7 @@ class _WordGameScreenState extends State<WordGameScreen>
       _game.dispose();
       _game = WordGame(widget.level);
     });
+    _finish.reset();
     widget.sound.music(on: true);
   }
 
@@ -184,6 +181,7 @@ class _WordGameScreenState extends State<WordGameScreen>
         game: _game,
         size: size,
         pulse: _pulse,
+        finish: _finish,
         colorOf: _wordColor,
         markStarts: widget.progress.markStarts,
         onDone: _onSelectionDone,
@@ -196,14 +194,9 @@ class _WordGameScreenState extends State<WordGameScreen>
         decoration: const BoxDecoration(gradient: wordBackground),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: _game,
+            listenable: Listenable.merge([_game, _finish]),
             builder: (context, _) => LayoutBuilder(
-              builder: (context, c) => Stack(
-                children: [
-                  _buildLayout(c),
-                  if (_game.isFinished) _buildFinished(c),
-                ],
-              ),
+              builder: (context, c) => _buildLayout(c),
             ),
           ),
         ),
@@ -241,8 +234,12 @@ class _WordGameScreenState extends State<WordGameScreen>
           SizedBox(height: unit * 2),
           _buildGrid(gridSize),
           SizedBox(height: unit * 2),
-          Expanded(child: _buildWordList(unit)),
-          _buildHintButton(unit),
+          if (_finish.showResult)
+            Expanded(child: _buildFinished())
+          else ...[
+            Expanded(child: _buildWordList(unit)),
+            _buildHintButton(unit),
+          ],
         ],
       ),
     );
@@ -254,9 +251,13 @@ class _WordGameScreenState extends State<WordGameScreen>
       children: [
         _buildHeader(unit),
         SizedBox(height: unit * 3),
-        Expanded(child: _buildWordList(unit)),
-        SizedBox(height: unit * 2),
-        _buildHintButton(unit),
+        if (_finish.showResult)
+          Expanded(child: _buildFinished())
+        else ...[
+          Expanded(child: _buildWordList(unit)),
+          SizedBox(height: unit * 2),
+          _buildHintButton(unit),
+        ],
       ],
     );
   }
@@ -345,66 +346,21 @@ class _WordGameScreenState extends State<WordGameScreen>
     );
   }
 
-  Widget _buildFinished(BoxConstraints c) {
-    final unit = min(c.maxWidth, c.maxHeight) / 100;
+  /// Steht an der Stelle der Wortliste, das Feld bleibt frei.
+  Widget _buildFinished() {
     final hasNext = wordLevels.any((l) => l.number == widget.level.number + 1);
-    Widget button(String label, VoidCallback onTap) => Padding(
-          padding: EdgeInsets.symmetric(vertical: unit),
-          child: SizedBox(
-            width: unit * 45,
-            height: unit * 9,
-            child: FilledButton(
-              onPressed: onTap,
-              child: Text(
-                label,
-                style: TextStyle(
-                    fontSize: unit * 3.6, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        );
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black54,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Alle Wörter gefunden!',
-                style: TextStyle(
-                  fontSize: unit * 7,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(height: unit * 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Icon(
-                      i < _game.stars ? Icons.star : Icons.star_border,
-                      color: Colors.amber,
-                      size: unit * 10,
-                    ),
-                ],
-              ),
-              SizedBox(height: unit),
-              Text(
-                _game.hintsUsed == 0
-                    ? 'Ganz ohne Tipp!'
-                    : 'Tipps benutzt: ${_game.hintsUsed}',
-                style: TextStyle(fontSize: unit * 3.6, color: Colors.white),
-              ),
-              SizedBox(height: unit * 3),
-              if (hasNext) button('Nächstes Level', _nextLevel),
-              button('Nochmal', _restart),
-              button('Zur Übersicht', () => Navigator.of(context).pop()),
-            ],
-          ),
-        ),
-      ),
+    return FinishPanel(
+      key: _finish.panelKey,
+      title: 'Alle Wörter gefunden!',
+      award: FinishStars(stars: _game.stars, sound: widget.sound),
+      note: _game.hintsUsed == 0
+          ? 'Ganz ohne Tipp!'
+          : 'Tipps benutzt: ${_game.hintsUsed}',
+      actions: [
+        if (hasNext) (label: 'Nächstes Level', onTap: _nextLevel),
+        (label: 'Nochmal', onTap: _restart),
+        (label: 'Zur Übersicht', onTap: () => Navigator.of(context).pop()),
+      ],
     );
   }
 }
@@ -460,6 +416,7 @@ class _WordGrid extends StatefulWidget {
     required this.game,
     required this.size,
     required this.pulse,
+    required this.finish,
     required this.colorOf,
     required this.markStarts,
     required this.onDone,
@@ -468,6 +425,7 @@ class _WordGrid extends StatefulWidget {
   final WordGame game;
   final double size;
   final Animation<double> pulse;
+  final LevelFinish finish;
 
   /// Farbe des Wortes an dieser Stelle der Liste, null = noch keine.
   final Color? Function(int index) colorOf;
@@ -521,6 +479,23 @@ class _WordGridState extends State<_WordGrid> {
 
   @override
   Widget build(BuildContext context) {
+    final field = CustomPaint(
+      size: Size.square(widget.size),
+      painter: _GridPainter(
+        game,
+        widget.pulse,
+        widget.finish,
+        widget.colorOf,
+        markStarts: widget.markStarts,
+      ),
+    );
+    if (game.isFinished) {
+      return GestureDetector(
+        key: const ValueKey('gelöst'),
+        onTap: widget.finish.skip,
+        child: field,
+      );
+    }
     return GestureDetector(
       onPanStart: (d) {
         _tapAnchor = null;
@@ -553,25 +528,19 @@ class _WordGridState extends State<_WordGrid> {
           game.startSelection(c);
         }
       },
-      child: CustomPaint(
-        size: Size.square(widget.size),
-        painter: _GridPainter(
-          game,
-          widget.pulse,
-          widget.colorOf,
-          markStarts: widget.markStarts,
-        ),
-      ),
+      child: field,
     );
   }
 }
 
 class _GridPainter extends CustomPainter {
-  _GridPainter(this.game, this.pulse, this.colorOf, {required this.markStarts})
-      : super(repaint: Listenable.merge([game, pulse]));
+  _GridPainter(this.game, this.pulse, this.finish, this.colorOf,
+      {required this.markStarts})
+      : super(repaint: Listenable.merge([game, pulse, finish.glow]));
 
   final WordGame game;
   final Animation<double> pulse;
+  final LevelFinish finish;
   final Color? Function(int index) colorOf;
   final bool markStarts;
 
@@ -593,20 +562,32 @@ class _GridPainter extends CustomPainter {
 
     Offset center(Cell c) => Offset((c.col + 0.5) * cell, (c.row + 0.5) * cell);
 
-    void capsule(List<Cell> cells, Color color) {
+    void capsule(List<Cell> cells, Color color, {double width = 0.78}) {
       final paint = Paint()
         ..color = color
-        ..strokeWidth = cell * 0.78
+        ..strokeWidth = cell * width
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(center(cells.first), center(cells.last), paint);
     }
 
-    for (final f in game.found) {
-      capsule(
-        f.cells,
-        colorOf(game.puzzle.placements.indexOf(f.placement))!
-            .withValues(alpha: 0.85),
-      );
+    // Was gerade leuchtet, liegt oben; seine Buchstaben werden größer.
+    final grow = <Cell, double>{};
+    final glowing = <(FoundWord, Color, double)>[];
+    for (final (i, f) in game.found.indexed) {
+      final color = colorOf(game.puzzle.placements.indexOf(f.placement))!;
+      final strength = finish.glowOf(i, game.found.length);
+      if (strength > 0) {
+        glowing.add((f, color, strength));
+        for (final c in f.cells) {
+          grow[c] = max(grow[c] ?? 0, strength);
+        }
+      } else {
+        capsule(f.cells, color.withValues(alpha: 0.85));
+      }
+    }
+    for (final (f, color, strength) in glowing) {
+      capsule(f.cells, Colors.white, width: 0.78 + 0.34 * strength);
+      capsule(f.cells, color, width: 0.78 + 0.16 * strength);
     }
 
     if (markStarts) {
@@ -667,10 +648,19 @@ class _GridPainter extends CustomPainter {
             textDirection: TextDirection.ltr,
           )..layout(),
         );
-        tp.paint(
-          canvas,
-          center((row: r, col: c)) - Offset(tp.width / 2, tp.height / 2),
-        );
+        final middle = center((row: r, col: c));
+        final half = Offset(tp.width / 2, tp.height / 2);
+        final strength = grow[(row: r, col: c)];
+        if (strength == null) {
+          tp.paint(canvas, middle - half);
+        } else {
+          canvas
+            ..save()
+            ..translate(middle.dx, middle.dy)
+            ..scale(1 + 0.3 * strength);
+          tp.paint(canvas, -half);
+          canvas.restore();
+        }
       }
     }
   }

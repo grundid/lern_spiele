@@ -1,10 +1,10 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../audio/sound_service.dart';
+import '../widgets/level_finish.dart';
 import 'blob_painter.dart';
 import 'magnet_game.dart';
 import 'magnet_levels.dart';
@@ -40,28 +40,27 @@ class _Popup {
 }
 
 class _MagnetGameScreenState extends State<MagnetGameScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   MagnetGame? _game;
+  late final LevelFinish _finish;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   double _time = 0;
   int? _pointer;
   final _popups = <_Popup>[];
-  final List<Timer> _timers = [];
 
   @override
   void initState() {
     super.initState();
+    _finish = LevelFinish(widget.sound, vsync: this);
     _ticker = createTicker(_tick)..start();
     widget.sound.music(on: true);
   }
 
   @override
   void dispose() {
-    for (final t in _timers) {
-      t.cancel();
-    }
     _ticker.dispose();
+    _finish.dispose();
     widget.sound.stopSpeaking();
     widget.sound.music(on: false);
     super.dispose();
@@ -77,6 +76,8 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
     for (final e in game.takeEvents()) {
       _onEvent(e);
     }
+    // Erst feiern, wenn die letzte Verschmelzung zu Ende ist.
+    if (game.finished && game.fusions.isEmpty) _finish.start();
     _popups.removeWhere((p) => _time - p.start > 2.2);
     setState(() {});
   }
@@ -99,13 +100,6 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
         _pointer = null;
         widget.progress.completeLevel(widget.level.number, game.stars);
         sound.music(on: false);
-        sound.play(Sfx.levelDone);
-        for (var i = 0; i < game.stars; i++) {
-          _timers.add(Timer(
-            Duration(milliseconds: 1100 + i * 280),
-            () => sound.play(Sfx.star),
-          ));
-        }
       case MagnetEventType.gameOver:
         _pointer = null;
         sound.music(on: false);
@@ -117,10 +111,7 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
   }
 
   void _restart() {
-    for (final t in _timers) {
-      t.cancel();
-    }
-    _timers.clear();
+    _finish.reset();
     final field = _game?.field;
     setState(() {
       _popups.clear();
@@ -176,45 +167,45 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
           child: LayoutBuilder(
             builder: (context, c) {
               final unit = min(c.maxWidth, c.maxHeight) / 100;
-              final panelW = min(c.maxWidth * 0.28, unit * 42);
               final game = _game;
-              return Stack(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(unit * 3),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: panelW,
-                          child: game == null
-                              ? const SizedBox()
-                              : _buildPanel(game, unit),
+              return TweenAnimationBuilder<double>(
+                tween: Tween(end: _finish.showResult ? 1 : 0),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeInOut,
+                builder: (context, t, _) {
+                  final play = _playRects(c.biggest, unit);
+                  final result = _resultRects(c.biggest, unit);
+                  return Stack(
+                    children: [
+                      if (game != null && !_finish.showResult)
+                        Positioned.fromRect(
+                          rect: play.side,
+                          child: _buildPanel(game, unit),
                         ),
-                        SizedBox(width: unit * 3),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, area) =>
-                                _buildField(area.biggest),
-                          ),
+                      Positioned.fromRect(
+                        rect: Rect.lerp(play.field, result.field, t)!,
+                        child: _buildField(play.field.size),
+                      ),
+                      if (game != null && _finish.showResult)
+                        Positioned.fromRect(
+                          rect: result.side,
+                          child: _buildFinished(game),
                         ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    top: unit * 1.2,
-                    left: unit * 1.2,
-                    child: IconButton(
-                      tooltip: 'Zur Übersicht',
-                      iconSize: unit * 6,
-                      color: Colors.white70,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                  ),
-                  if (game != null && game.finished && !_merging(game))
-                    _buildFinished(game, unit),
-                  if (game != null && game.gameOver) _buildGameOver(unit),
-                ],
+                      Positioned(
+                        top: unit * 1.2,
+                        left: unit * 1.2,
+                        child: IconButton(
+                          tooltip: 'Zur Übersicht',
+                          iconSize: unit * 6,
+                          color: Colors.white70,
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                      ),
+                      if (game != null && game.gameOver) _buildGameOver(unit),
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -223,7 +214,38 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
     );
   }
 
-  bool _merging(MagnetGame game) => game.fusions.isNotEmpty;
+  /// Beim Spielen: links Ziel und Fortschritt, rechts das Feld.
+  ({Rect side, Rect field}) _playRects(Size size, double unit) {
+    final pad = unit * 3;
+    final all = (Offset.zero & size).deflate(pad);
+    final w = min(size.width * 0.28, unit * 42);
+    return (
+      side: Rect.fromLTWH(all.left, all.top, w, all.height),
+      field: Rect.fromLTRB(all.left + w + pad, all.top, all.right, all.bottom),
+    );
+  }
+
+  /// Am Ende: Ist es neben dem Feld zu eng für das Ergebnis, wird das Feld
+  /// etwas kleiner; auf schmalen Handys steht das Ergebnis darunter.
+  ({Rect side, Rect field}) _resultRects(Size size, double unit) {
+    final pad = unit * 3;
+    // Oben links bleibt der Zurück-Knopf frei.
+    final top = unit * 1.2 + max(48.0, unit * 6 + 16);
+    final all = (Offset.zero & size).deflate(pad);
+    if (size.width < 600) {
+      final h = all.height * 0.36;
+      return (
+        side: Rect.fromLTWH(all.left, all.bottom - h, all.width, h),
+        field: Rect.fromLTRB(all.left, top, all.right, all.bottom - h - pad),
+      );
+    }
+    final play = _playRects(size, unit);
+    final w = max(play.side.width, min(size.width * 0.42, 300.0));
+    return (
+      side: Rect.fromLTWH(all.left, top, w, all.bottom - top),
+      field: Rect.fromLTRB(all.left + w + pad, all.top, all.right, all.bottom),
+    );
+  }
 
   Widget _buildField(Size size) {
     var game = _game;
@@ -234,24 +256,37 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
-    } else if (game.field != size) {
+    } else if (game.field != size && _finish.isPlaying) {
       game.resize(size);
     }
-    return Listener(
-      onPointerDown: _down,
-      onPointerMove: _move,
-      onPointerUp: _up,
-      onPointerCancel: _up,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: MagnetFieldPainter(game: game, time: _time),
+    // Am Ende wird das Feld nur verkleinert gezeigt, nicht umgebaut.
+    return GestureDetector(
+      onTap: _finish.isPlaying ? null : _finish.skip,
+      child: FittedBox(
+        child: SizedBox.fromSize(
+          size: game.field,
+          child: Listener(
+            onPointerDown: _down,
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: MagnetFieldPainter(
+                      game: game,
+                      time: _time,
+                      glowOf: _finish.glowOf,
+                    ),
+                  ),
+                ),
+                for (final p in _popups) _popupWidget(p, game.ballR),
+              ],
             ),
           ),
-          for (final p in _popups) _popupWidget(p, game.ballR),
-        ],
+        ),
       ),
     );
   }
@@ -330,39 +365,11 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
         SizedBox(height: unit * 3),
         Text('Paare  ${game.pairsDone} / ${level.pairs}', style: label),
         SizedBox(height: unit),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(unit),
-          child: SizedBox(
-            height: unit * 3,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: ColoredBox(color: Colors.white12)),
-                FractionallySizedBox(
-                  widthFactor: (game.pairsDone / level.pairs).clamp(0.0, 1.0),
-                  child: const ColoredBox(color: Color(0xFFFFE082)),
-                ),
-              ],
-            ),
-          ),
-        ),
+        _bar(unit, game.pairsDone / level.pairs, const Color(0xFFFFE082)),
         SizedBox(height: unit * 3),
         Text('Platz im Feld', style: label),
         SizedBox(height: unit),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(unit),
-          child: SizedBox(
-            height: unit * 3,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: ColoredBox(color: Colors.white12)),
-                FractionallySizedBox(
-                  widthFactor: fill,
-                  child: ColoredBox(color: fillColor),
-                ),
-              ],
-            ),
-          ),
-        ),
+        _bar(unit, fill, fillColor),
         Expanded(
           child: Align(
             alignment: Alignment.bottomLeft,
@@ -392,6 +399,22 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
       ],
     );
   }
+
+  /// Balken über die ganze Breite, bis [value] (0–1) gefüllt.
+  Widget _bar(double unit, double value, Color color) => ClipRRect(
+        borderRadius: BorderRadius.circular(unit),
+        child: Container(
+          width: double.infinity,
+          height: unit * 3,
+          color: Colors.white12,
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: value.clamp(0.0, 1.0),
+            heightFactor: 1,
+            child: ColoredBox(color: color),
+          ),
+        ),
+      );
 
   Widget _overlay(double unit, List<Widget> children) => Positioned.fill(
         child: ColoredBox(
@@ -427,32 +450,19 @@ class _MagnetGameScreenState extends State<MagnetGameScreen>
         ),
       );
 
-  Widget _buildFinished(MagnetGame game, double unit) {
+  Widget _buildFinished(MagnetGame game) {
     final hasNext = widget.level.number < magnetLevels.length;
-    return _overlay(unit, [
-      _title(unit, 'Geschafft!'),
-      SizedBox(height: unit * 2),
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 3; i++)
-            Icon(
-              i < game.stars ? Icons.star : Icons.star_border,
-              color: Colors.amber,
-              size: unit * 10,
-            ),
-        ],
-      ),
-      SizedBox(height: unit),
-      Text(
-        '${game.pairsDone} Paare zu ${game.level.sum} gebildet',
-        style: TextStyle(fontSize: unit * 3.6, color: Colors.white),
-      ),
-      SizedBox(height: unit * 3),
-      if (hasNext) _button(unit, 'Nächstes Level', _nextLevel),
-      _button(unit, 'Nochmal', _restart),
-      _button(unit, 'Zur Übersicht', () => Navigator.of(context).pop()),
-    ]);
+    return FinishPanel(
+      key: _finish.panelKey,
+      title: 'Geschafft!',
+      award: FinishStars(stars: game.stars, sound: widget.sound),
+      note: '${game.pairsDone} Paare zu ${game.level.sum} gebildet',
+      actions: [
+        if (hasNext) (label: 'Nächstes Level', onTap: _nextLevel),
+        (label: 'Nochmal', onTap: _restart),
+        (label: 'Zur Übersicht', onTap: () => Navigator.of(context).pop()),
+      ],
+    );
   }
 
   Widget _buildGameOver(double unit) {

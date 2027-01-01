@@ -1,9 +1,9 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../widgets/level_finish.dart';
 import 'lab_game.dart';
 import 'lab_levels.dart';
 import 'lab_progress.dart';
@@ -30,6 +30,7 @@ class LabGameScreen extends StatefulWidget {
 class _LabGameScreenState extends State<LabGameScreen>
     with TickerProviderStateMixin {
   late LabGame _game;
+  late final LevelFinish _finish;
   late final AnimationController _pourCtrl;
   late final AnimationController _shakeCtrl;
 
@@ -37,7 +38,6 @@ class _LabGameScreenState extends State<LabGameScreen>
   late final AnimationController _waveCtrl;
   int? _waveTube;
   static const _waveSeconds = 1.8;
-  final List<Timer> _timers = [];
 
   /// Laufender Gießvorgang und Zustand davor (für die Animation).
   Pour? _pour;
@@ -49,6 +49,7 @@ class _LabGameScreenState extends State<LabGameScreen>
   void initState() {
     super.initState();
     _game = LabGame(widget.level);
+    _finish = LevelFinish(widget.sound, vsync: this);
     _pourCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
@@ -68,9 +69,7 @@ class _LabGameScreenState extends State<LabGameScreen>
 
   @override
   void dispose() {
-    for (final t in _timers) {
-      t.cancel();
-    }
+    _finish.dispose();
     _pourCtrl.dispose();
     _shakeCtrl.dispose();
     _waveCtrl.dispose();
@@ -81,6 +80,7 @@ class _LabGameScreenState extends State<LabGameScreen>
 
   void _tap(int i) {
     if (_animating) return;
+    if (_game.isSolved) return _finish.skip();
     final before = _game.state;
     final (result, pour) = _game.tap(i);
     final sound = widget.sound;
@@ -92,6 +92,10 @@ class _LabGameScreenState extends State<LabGameScreen>
         _shakeCtrl.forward(from: 0);
       case LabTapResult.poured:
       case LabTapResult.solved:
+        // Schon jetzt sichern, falls das Kind beim Umgießen zurückgeht.
+        if (_game.isSolved) {
+          widget.progress.completeLevel(widget.level.number, _game.stars);
+        }
         sound.play(Sfx.pour);
         setState(() {
           _pour = pour;
@@ -115,15 +119,8 @@ class _LabGameScreenState extends State<LabGameScreen>
     if (pour == null) return;
     final sound = widget.sound;
     if (_game.isSolved) {
-      widget.progress.completeLevel(widget.level.number, _game.stars);
       sound.music(on: false);
-      sound.play(Sfx.levelDone);
-      for (var i = 0; i < _game.stars; i++) {
-        _timers.add(Timer(
-          Duration(milliseconds: 1100 + i * 280),
-          () => sound.play(Sfx.star),
-        ));
-      }
+      _finish.start();
     } else if (_game.state.isComplete(pour.to)) {
       sound.play(Sfx.star);
     }
@@ -142,10 +139,7 @@ class _LabGameScreenState extends State<LabGameScreen>
   }
 
   void _restart() {
-    for (final t in _timers) {
-      t.cancel();
-    }
-    _timers.clear();
+    _finish.reset();
     _pourCtrl.stop();
     _waveCtrl.stop();
     _waveTube = null;
@@ -177,28 +171,24 @@ class _LabGameScreenState extends State<LabGameScreen>
         decoration: const BoxDecoration(gradient: labBackground),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: Listenable.merge([_game, widget.progress]),
+            listenable: Listenable.merge([_game, widget.progress, _finish]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, c) {
                 final unit = min(c.maxWidth, c.maxHeight) / 100;
-                return Stack(
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.all(unit * 3),
-                      child: Column(
-                        children: [
-                          _buildToolbar(unit),
-                          SizedBox(height: unit * 2),
-                          Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, area) => _buildTubes(area),
-                            ),
-                          ),
-                        ],
+                return Padding(
+                  padding: EdgeInsets.all(unit * 3),
+                  child: Column(
+                    children: [
+                      _buildToolbar(unit),
+                      SizedBox(height: unit * 2),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, area) =>
+                              _buildArea(area.biggest, unit),
+                        ),
                       ),
-                    ),
-                    if (_game.isSolved && !_animating) _buildSolved(c),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
@@ -245,22 +235,75 @@ class _LabGameScreenState extends State<LabGameScreen>
             color: Colors.white,
           ),
         ),
-        const Spacer(),
-        IconButton(
-          tooltip: widget.progress.symbols
-              ? 'Symbole ausblenden'
-              : 'Symbole einblenden',
-          iconSize: unit * 5.5,
-          color: widget.progress.symbols
-              ? const Color(0xFFFFE082)
-              : Colors.white54,
-          onPressed: () => widget.progress.symbols = !widget.progress.symbols,
-          icon: const Icon(Icons.category_rounded),
+        // Im Hochformat reicht der Platz nicht ganz: dann etwas kleiner.
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: widget.progress.symbols
+                      ? 'Symbole ausblenden'
+                      : 'Symbole einblenden',
+                  iconSize: unit * 5.5,
+                  color: widget.progress.symbols
+                      ? const Color(0xFFFFE082)
+                      : Colors.white54,
+                  onPressed: () =>
+                      widget.progress.symbols = !widget.progress.symbols,
+                  icon: const Icon(Icons.category_rounded),
+                ),
+                tool(
+                    Icons.undo_rounded, 'Zurück', _game.canUndo ? _undo : null),
+                tool(Icons.refresh_rounded, 'Neu', _restart),
+                tool(Icons.add_rounded, 'Glas',
+                    _game.canAddTube ? _addTube : null),
+              ],
+            ),
+          ),
         ),
-        tool(Icons.undo_rounded, 'Zurück', _game.canUndo ? _undo : null),
-        tool(Icons.refresh_rounded, 'Neu', _restart),
-        tool(Icons.add_rounded, 'Glas', _game.canAddTube ? _addTube : null),
       ],
+    );
+  }
+
+  /// Die Gläser; am Ende rücken sie zusammen und machen dem Ergebnis Platz:
+  /// im Querformat links, im Hochformat unten.
+  Widget _buildArea(Size area, double unit) {
+    final landscape = area.width > area.height * 1.1;
+    final panel = landscape
+        ? Size(min(area.width * 0.45, max(unit * 62, 300)), area.height)
+        : Size(area.width, min(area.height * 0.36, unit * 58));
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: _finish.showResult ? 1 : 0),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOut,
+      builder: (context, t, _) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _finish.skip,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: landscape ? panel.width * t : 0,
+              right: 0,
+              top: 0,
+              bottom: landscape ? 0 : panel.height * t,
+              child: LayoutBuilder(
+                builder: (context, free) => _buildTubes(free),
+              ),
+            ),
+            if (_finish.showResult)
+              Positioned(
+                left: 0,
+                bottom: 0,
+                width: panel.width,
+                height: panel.height,
+                child: _buildSolved(),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -290,7 +333,8 @@ class _LabGameScreenState extends State<LabGameScreen>
     }
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_pourCtrl, _shakeCtrl, _waveCtrl]),
+      animation:
+          Listenable.merge([_pourCtrl, _shakeCtrl, _waveCtrl, _finish.glow]),
       builder: (context, _) {
         final pour = _pour;
         final children = <Widget>[];
@@ -347,6 +391,14 @@ class _LabGameScreenState extends State<LabGameScreen>
       final decay = seconds < stop ? 1.0 : exp(-(seconds - stop) * 3.2);
       wave = rise * decay;
       wavePhase = seconds * 15;
+    }
+
+    // Zur Feier hüpfen die Gläser der Reihe nach, der Inhalt schwappt.
+    final glow = _finish.glowOf(i, rects.length);
+    if (glow > 0) {
+      dy = -w * 0.35 * glow;
+      wave = glow;
+      wavePhase = _finish.glow.value * 20;
     }
 
     if (_game.selected == i) dy = -w * 0.6;
@@ -474,64 +526,18 @@ class _LabGameScreenState extends State<LabGameScreen>
     return target.bottom - stroke - unit * filled;
   }
 
-  Widget _buildSolved(BoxConstraints c) {
-    final unit = min(c.maxWidth, c.maxHeight) / 100;
+  Widget _buildSolved() {
     final hasNext = widget.level.number < labLevels.length;
-    Widget button(String label, VoidCallback onTap) => Padding(
-          padding: EdgeInsets.symmetric(vertical: unit),
-          child: SizedBox(
-            width: unit * 45,
-            height: unit * 9,
-            child: FilledButton(
-              onPressed: onTap,
-              child: Text(
-                label,
-                style: TextStyle(
-                    fontSize: unit * 3.6, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        );
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black54,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Alles sortiert!',
-                style: TextStyle(
-                  fontSize: unit * 7,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(height: unit * 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Icon(
-                      i < _game.stars ? Icons.star : Icons.star_border,
-                      color: Colors.amber,
-                      size: unit * 10,
-                    ),
-                ],
-              ),
-              SizedBox(height: unit),
-              Text(
-                '${_game.moves} Züge',
-                style: TextStyle(fontSize: unit * 3.6, color: Colors.white),
-              ),
-              SizedBox(height: unit * 3),
-              if (hasNext) button('Nächstes Level', _nextLevel),
-              button('Nochmal', _restart),
-              button('Zur Übersicht', () => Navigator.of(context).pop()),
-            ],
-          ),
-        ),
-      ),
+    return FinishPanel(
+      key: _finish.panelKey,
+      title: 'Alles sortiert!',
+      award: FinishStars(stars: _game.stars, sound: widget.sound),
+      note: '${_game.moves} Züge',
+      actions: [
+        if (hasNext) (label: 'Nächstes Level', onTap: _nextLevel),
+        (label: 'Nochmal', onTap: _restart),
+        (label: 'Zur Übersicht', onTap: () => Navigator.of(context).pop()),
+      ],
     );
   }
 }

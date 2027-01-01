@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../widgets/level_finish.dart';
 import 'letter_game.dart';
 import 'letter_levels.dart';
 import 'letter_progress.dart';
@@ -39,9 +40,10 @@ class LetterGameScreen extends StatefulWidget {
   State<LetterGameScreen> createState() => _LetterGameScreenState();
 }
 
-class _LetterGameScreenState extends State<LetterGameScreen> {
+class _LetterGameScreenState extends State<LetterGameScreen>
+    with SingleTickerProviderStateMixin {
   late LetterGame _game;
-  final List<Timer> _timers = [];
+  late final LevelFinish _finish;
 
   /// Zuletzt falsch angetipptes Feld (blinkt kurz rot).
   int? _wrong;
@@ -53,16 +55,15 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
   void initState() {
     super.initState();
     _game = LetterGame(level);
+    _finish = LevelFinish(widget.sound, vsync: this);
     widget.sound.music(on: true);
     _announce();
   }
 
   @override
   void dispose() {
-    for (final t in _timers) {
-      t.cancel();
-    }
     _wrongTimer?.cancel();
+    _finish.dispose();
     _game.dispose();
     widget.sound.music(on: false);
     widget.sound.stopSpeaking();
@@ -75,6 +76,7 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
       );
 
   void _onTap(int i) {
+    if (_game.isFinished) return _finish.skip();
     final sound = widget.sound;
     switch (_game.tap(i)) {
       // Der Name wird nur beim ersten gefundenen großen bzw. kleinen
@@ -112,15 +114,7 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
   void _onFinished() {
     widget.progress.completeLevel(level.number, _game.stars);
     widget.sound.music(on: false);
-    _timers.add(Timer(const Duration(milliseconds: 900), () {
-      widget.sound.play(Sfx.levelDone);
-      for (var i = 0; i < _game.stars; i++) {
-        _timers.add(Timer(
-          Duration(milliseconds: 1100 + i * 280),
-          () => widget.sound.play(Sfx.star),
-        ));
-      }
-    }));
+    _finish.start();
   }
 
   void _restart() {
@@ -129,6 +123,7 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
       _game = LetterGame(level);
       _wrong = null;
     });
+    _finish.reset();
     widget.sound.music(on: true);
     _announce();
   }
@@ -153,14 +148,9 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
         decoration: const BoxDecoration(gradient: letterBackground),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: _game,
+            listenable: Listenable.merge([_game, _finish]),
             builder: (context, _) => LayoutBuilder(
-              builder: (context, c) => Stack(
-                children: [
-                  _buildLayout(c),
-                  if (_game.isFinished) _buildFinished(c),
-                ],
-              ),
+              builder: (context, c) => _buildLayout(c),
             ),
           ),
         ),
@@ -178,6 +168,7 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
       game: _game,
       size: landscape ? min(h - 2 * pad, w * 0.6) : min(w - 2 * pad, h * 0.6),
       wrong: _wrong,
+      finish: _finish,
       onTap: _onTap,
     );
     return Padding(
@@ -232,6 +223,16 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
           ],
         ),
         SizedBox(height: unit * 2),
+        if (_finish.showResult)
+          Expanded(child: _buildFinished())
+        else
+          ..._buildTarget(unit),
+      ],
+    );
+  }
+
+  /// Der gesuchte Buchstabe und wie viele davon schon gefunden sind.
+  List<Widget> _buildTarget(double unit) => [
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -267,70 +268,22 @@ class _LetterGameScreenState extends State<LetterGameScreen> {
           unit: unit,
         ),
         SizedBox(height: unit * 3),
-      ],
-    );
-  }
+      ];
 
-  Widget _buildFinished(BoxConstraints c) {
-    final unit = min(c.maxWidth, c.maxHeight) / 100;
+  Widget _buildFinished() {
     final hasNext = letterLevels.any((l) => l.number == level.number + 1);
-    Widget button(String label, VoidCallback onTap) => Padding(
-          padding: EdgeInsets.symmetric(vertical: unit),
-          child: SizedBox(
-            width: unit * 45,
-            height: unit * 9,
-            child: FilledButton(
-              onPressed: onTap,
-              child: Text(
-                label,
-                style: TextStyle(
-                    fontSize: unit * 3.6, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        );
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black54,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Alle ${level.upper} und ${level.lower} gefunden!',
-                style: TextStyle(
-                  fontSize: unit * 7,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(height: unit * 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Icon(
-                      i < _game.stars ? Icons.star : Icons.star_border,
-                      color: Colors.amber,
-                      size: unit * 10,
-                    ),
-                ],
-              ),
-              SizedBox(height: unit),
-              Text(
-                _game.mistakes == 0
-                    ? 'Ganz ohne Fehler!'
-                    : 'Daneben getippt: ${_game.mistakes}',
-                style: TextStyle(fontSize: unit * 3.6, color: Colors.white),
-              ),
-              SizedBox(height: unit * 3),
-              if (hasNext) button('Nächster Buchstabe', _nextLevel),
-              button('Nochmal', _restart),
-              button('Zur Übersicht', () => Navigator.of(context).pop()),
-            ],
-          ),
-        ),
-      ),
+    return FinishPanel(
+      key: _finish.panelKey,
+      title: 'Alle ${level.upper} und ${level.lower} gefunden!',
+      award: FinishStars(stars: _game.stars, sound: widget.sound),
+      note: _game.mistakes == 0
+          ? 'Ganz ohne Fehler!'
+          : 'Daneben getippt: ${_game.mistakes}',
+      actions: [
+        if (hasNext) (label: 'Nächster Buchstabe', onTap: _nextLevel),
+        (label: 'Nochmal', onTap: _restart),
+        (label: 'Zur Übersicht', onTap: () => Navigator.of(context).pop()),
+      ],
     );
   }
 }
@@ -440,12 +393,14 @@ class _LetterGrid extends StatelessWidget {
     required this.game,
     required this.size,
     required this.wrong,
+    required this.finish,
     required this.onTap,
   });
 
   final LetterGame game;
   final double size;
   final int? wrong;
+  final LevelFinish finish;
   final void Function(int) onTap;
 
   @override
@@ -477,6 +432,12 @@ class _LetterGrid extends StatelessWidget {
     final Color? fill = found
         ? (game.isUpper(i) ? upperColor : lowerColor)
         : (i == wrong ? const Color(0xFFEF5350) : null);
+    final letter = GrundLetter(
+      game.grid[i],
+      box: cell * 0.86,
+      fontSize: cell * 0.68,
+      color: const Color(0xFF263238),
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => onTap(i),
@@ -493,12 +454,17 @@ class _LetterGrid extends StatelessWidget {
               shape: BoxShape.circle,
               color: fill?.withValues(alpha: 0.85) ?? Colors.transparent,
             ),
-            child: GrundLetter(
-              game.grid[i],
-              box: cell * 0.86,
-              fontSize: cell * 0.68,
-              color: const Color(0xFF263238),
-            ),
+            // Am Ende leuchten die gefundenen Buchstaben der Reihe nach auf.
+            child: !found
+                ? letter
+                : AnimatedBuilder(
+                    animation: finish.glow,
+                    builder: (context, child) => Transform.scale(
+                      scale: 1 + 0.45 * finish.glowOf(i, game.grid.length),
+                      child: child,
+                    ),
+                    child: letter,
+                  ),
           ),
         ),
       ),

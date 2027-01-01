@@ -1,7 +1,8 @@
 """Erzeugt die Sound-Effekte des Spiels als WAV-Dateien (nur Standardbibliothek).
 
 Aufruf aus dem Projektordner:  python3 tool/generate_sounds.py
-Die Dateien landen in assets/sounds/.
+Die Dateien landen in assets/sounds/. Nicht von hier stammt jingle.wav
+(der Jingle am Levelende, aus einer fertigen Aufnahme umgewandelt).
 """
 
 import math
@@ -89,8 +90,8 @@ def aim():
     return out
 
 
-def star():
-    return bell(1568.0, 0.45, 0.5, 8)
+def star(freq=1568.0):
+    return bell(freq, 0.45, 0.5, 8)
 
 
 def level_done():
@@ -564,6 +565,9 @@ if __name__ == "__main__":
     write("wrong.wav", wrong())
     write("aim.wav", aim())
     write("star.wav", star())
+    # Zweiter und dritter Stern: G6 → H6 → D7
+    write("star2.wav", star(1975.5))
+    write("star3.wav", star(2349.3))
     write("level_done.wav", level_done())
     write("boost.wav", boost())
     write("pour.wav", pour())

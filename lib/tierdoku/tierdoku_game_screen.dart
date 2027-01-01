@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../widgets/level_finish.dart';
 import 'animals.dart';
 import 'tierdoku_game.dart';
 import 'tierdoku_levels.dart';
@@ -45,8 +46,10 @@ class TierDokuGameScreen extends StatefulWidget {
   State<TierDokuGameScreen> createState() => _TierDokuGameScreenState();
 }
 
-class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
+class _TierDokuGameScreenState extends State<TierDokuGameScreen>
+    with SingleTickerProviderStateMixin {
   late TierDokuGame _game;
+  late final LevelFinish _finish;
   final List<Timer> _timers = [];
 
   Animal get _animal => widget.progress.animal;
@@ -55,6 +58,7 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
   void initState() {
     super.initState();
     _game = _newGame();
+    _finish = LevelFinish(widget.sound, vsync: this);
     widget.sound.music(on: true);
   }
 
@@ -66,6 +70,7 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
     for (final t in _timers) {
       t.cancel();
     }
+    _finish.dispose();
     _game.dispose();
     widget.sound.music(on: false);
     super.dispose();
@@ -91,15 +96,7 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
         sound.play(Sfx.correct);
         sound.music(on: false);
         widget.progress.completeLevel(widget.level.number, _game.stars);
-        _timers.add(Timer(const Duration(milliseconds: 600), () {
-          sound.play(Sfx.levelDone);
-          for (var i = 0; i < _game.stars; i++) {
-            _timers.add(Timer(
-              Duration(milliseconds: 1100 + i * 280),
-              () => sound.play(Sfx.star),
-            ));
-          }
-        }));
+        _finish.start();
       case TapResult.ignored:
         break;
     }
@@ -110,6 +107,7 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
       t.cancel();
     }
     _timers.clear();
+    _finish.reset();
     setState(() {
       _game.dispose();
       _game = _newGame();
@@ -137,12 +135,11 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
         decoration: const BoxDecoration(gradient: tierDokuBackground),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: _game,
+            listenable: Listenable.merge([_game, _finish]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, c) => Stack(
                 children: [
                   _buildLayout(c),
-                  if (_game.isSolved) _buildSolved(c),
                   if (_game.isFailed) _buildFailed(c),
                 ],
               ),
@@ -168,11 +165,7 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
           children: [
             Expanded(child: _buildPanel(unit)),
             SizedBox(width: pad * 1.5),
-            _Board(
-                game: _game,
-                size: boardSize,
-                animal: _animal,
-                onResult: _handle),
+            _buildBoard(boardSize),
           ],
         ),
       );
@@ -184,14 +177,26 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
         children: [
           _buildHeader(unit),
           SizedBox(height: unit * 2),
-          _Board(
-              game: _game, size: boardSize, animal: _animal, onResult: _handle),
+          _buildBoard(boardSize),
           SizedBox(height: unit * 2),
-          Expanded(child: SingleChildScrollView(child: _buildInfo(unit))),
+          Expanded(child: _buildSide(unit)),
         ],
       ),
     );
   }
+
+  Widget _buildBoard(double size) => _Board(
+        game: _game,
+        size: size,
+        animal: _animal,
+        finish: _finish,
+        onResult: _handle,
+      );
+
+  /// Spielregeln, am Ende an derselben Stelle das Ergebnis.
+  Widget _buildSide(double unit) => _finish.showResult
+      ? _buildSolved()
+      : SingleChildScrollView(child: _buildInfo(unit));
 
   Widget _buildPanel(double unit) {
     return Column(
@@ -199,7 +204,7 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
       children: [
         _buildHeader(unit),
         SizedBox(height: unit * 3),
-        Expanded(child: SingleChildScrollView(child: _buildInfo(unit))),
+        Expanded(child: _buildSide(unit)),
       ],
     );
   }
@@ -331,26 +336,18 @@ class _TierDokuGameScreenState extends State<TierDokuGameScreen> {
     );
   }
 
-  Widget _buildSolved(BoxConstraints c) {
-    final unit = min(c.maxWidth, c.maxHeight) / 100;
+  Widget _buildSolved() {
     final hasNext = widget.level.number < tierDokuLevels.length;
-    return _overlay(c, 'Geschafft! ${_animal.emoji}', [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 3; i++)
-            Icon(
-              i < _game.stars ? Icons.star : Icons.star_border,
-              color: Colors.amber,
-              size: unit * 10,
-            ),
-        ],
-      ),
-      SizedBox(height: unit * 3),
-      if (hasNext) _button(c, 'Nächstes Level', _nextLevel),
-      _button(c, 'Nochmal', _restart),
-      _button(c, 'Zur Übersicht', () => Navigator.of(context).pop()),
-    ]);
+    return FinishPanel(
+      key: _finish.panelKey,
+      title: 'Geschafft! ${_animal.emoji}',
+      award: FinishStars(stars: _game.stars, sound: widget.sound),
+      actions: [
+        if (hasNext) (label: 'Nächstes Level', onTap: _nextLevel),
+        (label: 'Nochmal', onTap: _restart),
+        (label: 'Zur Übersicht', onTap: () => Navigator.of(context).pop()),
+      ],
+    );
   }
 
   Widget _buildFailed(BoxConstraints c) {
@@ -373,12 +370,14 @@ class _Board extends StatelessWidget {
     required this.game,
     required this.size,
     required this.animal,
+    required this.finish,
     required this.onResult,
   });
 
   final TierDokuGame game;
   final double size;
   final Animal animal;
+  final LevelFinish finish;
   final void Function(TapResult) onResult;
 
   (int, int) _cell(Offset p) {
@@ -394,6 +393,7 @@ class _Board extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTapUp: (d) {
+        if (game.isSolved) return finish.skip();
         final (r, c) = _cell(d.localPosition);
         onResult(game.tap(r, c));
       },
@@ -403,17 +403,21 @@ class _Board extends StatelessWidget {
       },
       child: CustomPaint(
         size: Size.square(size),
-        painter: _BoardPainter(game, animal),
+        painter: _BoardPainter(game, animal, finish),
       ),
     );
   }
 }
 
 class _BoardPainter extends CustomPainter {
-  _BoardPainter(this.game, this.animal);
+  _BoardPainter(this.game, this.animal, this.finish)
+      : super(repaint: finish.glow);
 
   final TierDokuGame game;
   final Animal animal;
+
+  /// Am Ende hüpfen die Tiere Zeile für Zeile.
+  final LevelFinish finish;
 
   static final Map<String, TextPainter> _emoji = {};
 
@@ -484,7 +488,9 @@ class _BoardPainter extends CustomPainter {
           );
           _drawEmoji(canvas, center, cell, opacity: 0.5);
         } else if (mark == CellMark.animal) {
-          _drawEmoji(canvas, center, cell);
+          final hop = finish.glowOf(r, n);
+          _drawEmoji(canvas, center - Offset(0, cell * 0.14 * hop), cell,
+              scale: 1 + 0.15 * hop);
         } else if (game.showsCross(r, c)) {
           final own = mark == CellMark.cross;
           final d = cell * (own ? 0.16 : 0.12);
@@ -509,7 +515,7 @@ class _BoardPainter extends CustomPainter {
   }
 
   void _drawEmoji(Canvas canvas, Offset center, double cell,
-      {double opacity = 1}) {
+      {double opacity = 1, double scale = 1}) {
     final fontSize = cell * 0.62;
     final key = '${animal.emoji}@${fontSize.toStringAsFixed(1)}@$opacity';
     final tp = _emoji.putIfAbsent(
@@ -525,7 +531,12 @@ class _BoardPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout(),
     );
-    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..scale(scale);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
   }
 
   @override

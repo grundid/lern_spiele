@@ -305,10 +305,13 @@ void main() {
         await tester.pump();
       }
     }
+    // Gespeichert ist sofort, das Ergebnis kommt nach der Feier.
+    expect(letters.starsFor(2), 3);
+    expect(find.text('Alle B und b gefunden!'), findsNothing);
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
     expect(find.text('Alle B und b gefunden!'), findsOneWidget);
     expect(find.text('Ganz ohne Fehler!'), findsOneWidget);
-    expect(letters.starsFor(2), 3);
     await tester.pump(const Duration(seconds: 3));
   });
 

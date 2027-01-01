@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
+import '../widgets/level_finish.dart';
 import 'slide_game.dart';
 import 'slide_levels.dart';
 import 'slide_progress.dart';
@@ -81,11 +82,12 @@ class SlideGameScreen extends StatefulWidget {
   State<SlideGameScreen> createState() => _SlideGameScreenState();
 }
 
-class _SlideGameScreenState extends State<SlideGameScreen> {
+class _SlideGameScreenState extends State<SlideGameScreen>
+    with SingleTickerProviderStateMixin {
   late SlideGame _game;
+  late final LevelFinish _finish;
   ui.Image? _image;
   Timer? _clock;
-  final List<Timer> _timers = [];
   bool _showNumbers = false;
   bool _newRecord = false;
 
@@ -93,6 +95,7 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
   void initState() {
     super.initState();
     _game = SlideGame(widget.boardSize);
+    _finish = LevelFinish(widget.sound, vsync: this);
     final picture = widget.picture;
     if (picture != null) {
       loadAssetImage(picture.asset).then((img) {
@@ -108,9 +111,7 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
   @override
   void dispose() {
     _clock?.cancel();
-    for (final t in _timers) {
-      t.cancel();
-    }
+    _finish.dispose();
     _game.dispose();
     widget.sound.music(on: false);
     widget.sound.stopSpeaking();
@@ -118,6 +119,7 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
   }
 
   void _tap(int pos) {
+    if (_game.isSolved) return _finish.skip();
     final tile = _game.board.tiles[pos];
     final moved = _game.tap(pos);
     if (moved == 0) return;
@@ -129,26 +131,15 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
   }
 
   void _onSolved() {
-    final sound = widget.sound;
-    sound.music(on: false);
-    var stars = 0;
+    widget.sound.music(on: false);
     if (widget.isPicture) {
-      stars = _game.pictureStars;
-      widget.progress.completePicture(widget.pictureNumber!, stars);
+      widget.progress
+          .completePicture(widget.pictureNumber!, _game.pictureStars);
     } else {
       _newRecord = widget.progress
           .addNumberResult(widget.size, _game.moves, _game.seconds);
-      stars = 3;
     }
-    _timers.add(Timer(const Duration(milliseconds: 400), () {
-      sound.play(Sfx.levelDone);
-      for (var i = 0; i < stars; i++) {
-        _timers.add(Timer(
-          Duration(milliseconds: 1100 + i * 280),
-          () => sound.play(Sfx.star),
-        ));
-      }
-    }));
+    _finish.start();
     setState(() {});
   }
 
@@ -158,10 +149,7 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
   }
 
   void _restart() {
-    for (final t in _timers) {
-      t.cancel();
-    }
-    _timers.clear();
+    _finish.reset();
     setState(() {
       _game.dispose();
       _game = SlideGame(widget.boardSize);
@@ -200,14 +188,9 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
         decoration: const BoxDecoration(gradient: slideBackground),
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: Listenable.merge([_game, widget.progress]),
+            listenable: Listenable.merge([_game, widget.progress, _finish]),
             builder: (context, _) => LayoutBuilder(
-              builder: (context, c) => Stack(
-                children: [
-                  _buildLayout(c),
-                  if (_game.isSolved) _buildSolved(c),
-                ],
-              ),
+              builder: (context, c) => _buildLayout(c),
             ),
           ),
         ),
@@ -227,6 +210,7 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
           image: _image,
           isPicture: widget.isPicture,
           showNumbers: !widget.isPicture || _showNumbers,
+          finish: _finish,
           onTap: _tap,
         );
     if (landscape) {
@@ -252,18 +236,23 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
           SizedBox(height: unit * 2),
           board(boardSize),
           SizedBox(height: unit * 2),
-          Expanded(child: SingleChildScrollView(child: _buildInfo(unit))),
+          Expanded(child: _buildSide(unit)),
         ],
       ),
     );
   }
+
+  /// Züge, Vorlage und Schalter, am Ende an derselben Stelle das Ergebnis.
+  Widget _buildSide(double unit) => _finish.showResult
+      ? _buildSolved()
+      : SingleChildScrollView(child: _buildInfo(unit));
 
   Widget _buildPanel(double unit) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildHeader(unit),
           SizedBox(height: unit * 3),
-          Expanded(child: SingleChildScrollView(child: _buildInfo(unit))),
+          Expanded(child: _buildSide(unit)),
         ],
       );
 
@@ -394,66 +383,66 @@ class _SlideGameScreenState extends State<SlideGameScreen> {
         ],
       );
 
-  Widget _buildSolved(BoxConstraints c) {
-    final unit = min(c.maxWidth, c.maxHeight) / 100;
+  Widget _buildSolved() {
     final picture = widget.isPicture;
     final hasNext = picture && widget.pictureNumber! < pictureLevels.length;
-    Widget button(String label, VoidCallback onTap) => Padding(
-          padding: EdgeInsets.symmetric(vertical: unit),
-          child: SizedBox(
-            width: unit * 45,
-            height: unit * 9,
-            child: FilledButton(
-              onPressed: onTap,
-              child: Text(
-                label,
-                style: TextStyle(
-                    fontSize: unit * 3.6, fontWeight: FontWeight.bold),
+    final moves = '${_game.moves} Züge';
+    final time = _time(_game.seconds);
+    final record = widget.progress.recordFor(widget.size);
+    return FinishPanel(
+      key: _finish.panelKey,
+      title: 'Geschafft!',
+      // Im Zahlen-Modus gibt es keine Sterne, dort zählt der Rekord.
+      award: picture
+          ? FinishStars(stars: _game.pictureStars, sound: widget.sound)
+          : _MovesAndTime(moves: moves, time: time),
+      note: picture
+          ? '$moves in $time'
+          : _newRecord
+              ? 'Neuer Rekord!'
+              : record == null
+                  ? null
+                  : 'Rekord: ${record.moves} Züge in ${_time(record.seconds)}',
+      actions: [
+        if (hasNext) (label: 'Nächstes Bild', onTap: _nextPicture),
+        (label: 'Nochmal', onTap: _restart),
+        (label: 'Zur Übersicht', onTap: () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
+
+/// Züge und Zeit groß an der Stelle der Sterne.
+class _MovesAndTime extends StatelessWidget {
+  const _MovesAndTime({required this.moves, required this.time});
+
+  final String moves;
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(IconData icon, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.amber, size: 34),
+            const SizedBox(width: 10),
+            Text(
+              text,
+              style: const TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
               ),
             ),
-          ),
+          ],
         );
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black54,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Geschafft!',
-                style: TextStyle(
-                  fontSize: unit * 7,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(height: unit * 2),
-              if (picture)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      Icon(
-                        i < _game.pictureStars ? Icons.star : Icons.star_border,
-                        color: Colors.amber,
-                        size: unit * 10,
-                      ),
-                  ],
-                ),
-              SizedBox(height: unit),
-              Text(
-                '${_game.moves} Züge in ${_time(_game.seconds)}'
-                '${_newRecord ? ' – neuer Rekord!' : ''}',
-                style: TextStyle(fontSize: unit * 3.8, color: Colors.white),
-              ),
-              SizedBox(height: unit * 3),
-              if (hasNext) button('Nächstes Bild', _nextPicture),
-              button('Nochmal', _restart),
-              button('Zur Übersicht', () => Navigator.of(context).pop()),
-            ],
-          ),
-        ),
+    return FittedBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line(Icons.swap_horiz_rounded, moves),
+          line(Icons.timer_outlined, time),
+        ],
       ),
     );
   }
@@ -467,6 +456,7 @@ class _Board extends StatelessWidget {
     required this.image,
     required this.isPicture,
     required this.showNumbers,
+    required this.finish,
     required this.onTap,
   });
 
@@ -475,6 +465,7 @@ class _Board extends StatelessWidget {
   final ui.Image? image;
   final bool isPicture;
   final bool showNumbers;
+  final LevelFinish finish;
   final ValueChanged<int> onTap;
 
   @override
@@ -506,14 +497,24 @@ class _Board extends StatelessWidget {
               height: cell,
               child: GestureDetector(
                 onTapDown: (_) => onTap(positions[tile]!),
-                child: _Tile(
-                  tile: tile,
-                  n: n,
-                  cell: cell,
-                  home: board.isHome(positions[tile]!),
-                  image: isPicture ? image : null,
-                  showNumber: showNumbers,
-                  solved: game.isSolved,
+                // Am Ende leuchten die Zahlen der Reihe nach auf.
+                child: AnimatedBuilder(
+                  animation: finish.glow,
+                  builder: (context, child) => Transform.scale(
+                    scale: isPicture
+                        ? 1
+                        : 1 + 0.12 * finish.glowOf(tile - 1, n * n - 1),
+                    child: child,
+                  ),
+                  child: _Tile(
+                    tile: tile,
+                    n: n,
+                    cell: cell,
+                    home: board.isHome(positions[tile]!),
+                    image: isPicture ? image : null,
+                    showNumber: showNumbers,
+                    solved: game.isSolved,
+                  ),
                 ),
               ),
             ),
@@ -525,6 +526,23 @@ class _Board extends StatelessWidget {
               width: cell,
               height: cell,
               child: CustomPaint(painter: _PicturePiece(image!, n * n, n)),
+            ),
+          // Zur Feier wird daraus das ganze Bild, ohne Fugen und Zahlen.
+          if (isPicture && image != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity:
+                      finish.isPlaying || finish.phase == FinishPhase.solved
+                          ? 0
+                          : 1,
+                  duration: Duration(milliseconds: finish.isPlaying ? 0 : 500),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(size * 0.025),
+                    child: CustomPaint(painter: _PicturePiece(image!, 1, 1)),
+                  ),
+                ),
+              ),
             ),
         ],
       ),

@@ -232,10 +232,13 @@ class _TargetPainter extends CustomPainter {
 
 /// Das Spielfeld mit allen Mengen.
 class MagnetFieldPainter extends CustomPainter {
-  MagnetFieldPainter({required this.game, required this.time, super.repaint});
+  MagnetFieldPainter({required this.game, required this.time, this.glowOf});
 
   final MagnetGame game;
   final double time;
+
+  /// Am Ende: wie stark Menge [i] von [count] gerade aufleuchtet (0 … 1).
+  final double Function(int i, int count)? glowOf;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -267,9 +270,10 @@ class MagnetFieldPainter extends CustomPainter {
     canvas.clipRRect(rrect);
     final pulse = 0.5 + 0.5 * sin(time * 5);
     final held = game.held;
-    for (final b in game.blobs) {
+    for (final (i, b) in game.blobs.indexed) {
       if (b == held) continue;
-      _paint(canvas, b, 0, pulse);
+      final glow = glowOf?.call(i, game.blobs.length) ?? 0;
+      _paint(canvas, b, glow, pulse, scale: 1 + 0.2 * glow);
     }
     for (final f in game.fusions) {
       paintFusion(canvas, f, game.ballR);
@@ -278,7 +282,8 @@ class MagnetFieldPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _paint(Canvas canvas, Blob b, double magnet, double pulse) {
+  void _paint(Canvas canvas, Blob b, double magnet, double pulse,
+      {double scale = 1}) {
     paintBlob(
       canvas,
       shape: b.shape,
@@ -286,6 +291,7 @@ class MagnetFieldPainter extends CustomPainter {
       ballR: game.ballR,
       color: b.color,
       angle: b.angle,
+      scale: scale,
       magnet: magnet,
       repel: b.repelFlash,
       pulse: pulse,

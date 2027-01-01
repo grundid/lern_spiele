@@ -303,6 +303,9 @@ class _TraceScreenState extends State<TraceScreen> {
   /// Schritt gerade geschafft (alles grün, keine Eingabe) bzw. Hinweistext.
   bool _stepDone = false;
 
+  /// Das Ergebnis erscheint erst, wenn das fertige Blatt zu sehen war.
+  bool _showResult = false;
+
   /// Die gekürte schönste Gruppe des Schritts.
   int? _bestGroup;
 
@@ -333,11 +336,16 @@ class _TraceScreenState extends State<TraceScreen> {
 
   @override
   void dispose() {
+    _cancelTimers();
+    widget.sound.stopSpeaking();
+    super.dispose();
+  }
+
+  void _cancelTimers() {
     for (final t in _timers) {
       t.cancel();
     }
-    widget.sound.stopSpeaking();
-    super.dispose();
+    _timers.clear();
   }
 
   void _announce() => widget.sound.say(
@@ -617,6 +625,9 @@ class _TraceScreenState extends State<TraceScreen> {
       _stepDone = true;
     });
     if (_finished) {
+      // Sofort speichern, damit Zurückgehen die Sterne nicht verliert. Der
+      // Name zählt nicht zu den Sternen der Buchstaben-Level.
+      if (!_nameMode) widget.progress.completeLevel(level.number, _stars);
       _later(3000, _onFinished);
     } else {
       _later(3500, () {
@@ -634,9 +645,7 @@ class _TraceScreenState extends State<TraceScreen> {
       traceStars(_accuracies.reduce((a, b) => a + b) / _accuracies.length);
 
   void _onFinished() {
-    // Der Name zählt nicht zu den Sternen der Buchstaben-Level.
-    if (!_nameMode) widget.progress.completeLevel(level.number, _stars);
-    setState(() {});
+    setState(() => _showResult = true);
     widget.sound.play(Sfx.levelDone);
     for (var i = 0; i < _stars; i++) {
       _later(400 + i * 280, () => widget.sound.play(Sfx.star));
@@ -644,7 +653,9 @@ class _TraceScreenState extends State<TraceScreen> {
   }
 
   void _restart() {
+    _cancelTimers();
     setState(() {
+      _showResult = false;
       _step = 0;
       _stepsDone = 0;
       _accuracies.clear();
@@ -686,7 +697,7 @@ class _TraceScreenState extends State<TraceScreen> {
             builder: (context, c) => Stack(
               children: [
                 _buildLayout(c),
-                if (_finished && _stepDone) _buildFinished(c),
+                if (_showResult) _buildFinished(c),
               ],
             ),
           ),
