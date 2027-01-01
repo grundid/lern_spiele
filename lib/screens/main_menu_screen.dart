@@ -40,6 +40,9 @@ import '../wordsearch/word_level_screen.dart';
 import '../wordsearch/word_levels.dart';
 import '../wordsearch/word_progress.dart';
 import '../wordsearch/word_search_art.dart';
+import '../wortbild/picture_level_screen.dart';
+import '../wortbild/picture_levels.dart';
+import '../wortbild/picture_progress.dart';
 import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
@@ -147,6 +150,7 @@ class MainMenuScreen extends StatelessWidget {
   PutzbotProgress get putzbotProgress => player.putzbotProgress;
   TowerProgress get towerProgress => player.towerProgress;
   SyllableProgress get syllableProgress => player.syllableProgress;
+  PictureProgress get pictureProgress => player.pictureProgress;
   JackProgress get jackProgress => player.jackProgress;
   BeamProgress get beamProgress => player.beamProgress;
   PuckProgress get puckProgress => player.puckProgress;
@@ -266,6 +270,16 @@ class MainMenuScreen extends StatelessWidget {
         maxStars: syllableLevels.length * 3,
         open: () =>
             SyllableLevelScreen(progress: syllableProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.letters,
+        title: 'Wort-Bild-Memory',
+        description: 'Lies das Wort und finde das passende Bild!',
+        art: const PictureArt(),
+        colors: const [Color(0xFF4DB6AC), Color(0xFF12404A)],
+        stars: pictureProgress.totalStars,
+        maxStars: pictureLevelWords.length * 3,
+        open: () => PictureLevelScreen(progress: pictureProgress, sound: sound),
       ),
       _GameEntry(
         category: _Category.letters,

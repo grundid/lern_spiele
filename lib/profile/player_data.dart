@@ -17,6 +17,7 @@ import '../rechentresor/safe_progress.dart';
 import '../schiebepuzzle/slide_progress.dart';
 import '../tierdoku/tierdoku_progress.dart';
 import '../wordsearch/word_progress.dart';
+import '../wortbild/picture_progress.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zirkel/circuit_store.dart';
 import 'profile_store.dart';
@@ -38,6 +39,7 @@ class PlayerData {
     required this.putzbotProgress,
     required this.towerProgress,
     required this.syllableProgress,
+    required this.pictureProgress,
     required this.jackProgress,
     required this.beamProgress,
     required this.puckProgress,
@@ -61,6 +63,7 @@ class PlayerData {
     PutzbotProgress? putzbotProgress,
     TowerProgress? towerProgress,
     SyllableProgress? syllableProgress,
+    PictureProgress? pictureProgress,
     JackProgress? jackProgress,
     BeamProgress? beamProgress,
     PuckProgress? puckProgress,
@@ -82,6 +85,7 @@ class PlayerData {
         putzbotProgress: putzbotProgress ?? PutzbotProgress.inMemory(),
         towerProgress: towerProgress ?? TowerProgress.inMemory(),
         syllableProgress: syllableProgress ?? SyllableProgress.inMemory(),
+        pictureProgress: pictureProgress ?? PictureProgress.inMemory(),
         jackProgress: jackProgress ?? JackProgress.inMemory(),
         beamProgress: beamProgress ?? BeamProgress.inMemory(),
         puckProgress: puckProgress ?? PuckProgress.inMemory(),
@@ -108,6 +112,7 @@ class PlayerData {
       putzbotProgress: await PutzbotProgress.load(prefix: prefix),
       towerProgress: await TowerProgress.load(prefix: prefix),
       syllableProgress: await SyllableProgress.load(prefix: prefix),
+      pictureProgress: await PictureProgress.load(prefix: prefix),
       jackProgress: await JackProgress.load(prefix: prefix),
       beamProgress: await BeamProgress.load(prefix: prefix),
       puckProgress: await PuckProgress.load(prefix: prefix),
@@ -132,6 +137,7 @@ class PlayerData {
   final PutzbotProgress putzbotProgress;
   final TowerProgress towerProgress;
   final SyllableProgress syllableProgress;
+  final PictureProgress pictureProgress;
   final JackProgress jackProgress;
   final BeamProgress beamProgress;
   final PuckProgress puckProgress;
@@ -153,6 +159,7 @@ class PlayerData {
         putzbotProgress,
         towerProgress,
         syllableProgress,
+        pictureProgress,
         jackProgress,
         beamProgress,
         puckProgress,

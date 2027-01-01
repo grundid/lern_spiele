@@ -13,9 +13,6 @@ const _paper = Color(0xFFFFF8E7);
 const _ink = Color(0xFF263238);
 const _wrong = Color(0xFFFFCDD2);
 
-/// Die Silben eines Wortes abwechselnd blau und rot, wie in vielen Fibeln.
-const _syllableColors = [Color(0xFF1565C0), Color(0xFFC62828)];
-
 /// Gemeinsamer Ablauf der beiden Wortspiele.
 abstract class _WordState<T extends SyllableScreen>
     extends SyllableScreenState<T> {
@@ -151,7 +148,7 @@ class _BuildScreenState extends _WordState<BuildScreen> {
                     ? _box(size, const Color(0xFFDFF5E1), matchColor)
                     : _box(size, Colors.white12, Colors.white54),
                 child: i < game.used.length
-                    ? _syllable(part, size, _syllableColors[i % 2])
+                    ? _syllable(part, size, syllableColors[i % 2])
                     : null,
               ),
           ],
@@ -260,7 +257,7 @@ class _ReadScreenState extends _WordState<ReadScreen> {
               span: TextSpan(children: [
                 for (final (i, p) in game.word.parts.indexed)
                   TextSpan(
-                      text: p, style: TextStyle(color: _syllableColors[i % 2])),
+                      text: p, style: TextStyle(color: syllableColors[i % 2])),
               ]),
             ),
           ),

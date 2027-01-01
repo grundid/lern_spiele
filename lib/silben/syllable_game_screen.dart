@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../audio/sound_service.dart';
@@ -81,42 +79,18 @@ class _SyllableGameScreenState extends SyllableScreenState<SyllableGameScreen> {
     }
   }
 
-  /// Alle Karten so groß wie möglich, ohne halbe Reihe.
   @override
-  Widget buildBoard(BuildContext context, BoxConstraints c) {
-    final n = _game.cards.length;
-    var cols = n, cell = 0.0;
-    for (var k = 1; k <= n; k++) {
-      if (n % k != 0) continue;
-      final size = min(c.maxWidth / k, c.maxHeight / (n ~/ k));
-      if (size > cell) (cols, cell) = (k, size);
-    }
-    cell = min(cell, min(c.maxWidth, c.maxHeight) * 0.4);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var r = 0; r < n ~/ cols; r++)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = r * cols; i < (r + 1) * cols; i++)
-                  Padding(
-                    padding: EdgeInsets.all(cell * 0.05),
-                    child: MemoryCard(
-                      key: ValueKey(i),
-                      text: _game.cards[i].syllable,
-                      size: cell * 0.9,
-                      open: _game.cards[i].open,
-                      matched: _game.cards[i].matched,
-                      speaking: _speaking == i,
-                      onTap: () => _onTap(i),
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
+  Widget buildBoard(BuildContext context, BoxConstraints c) => CardGrid(
+        count: _game.cards.length,
+        area: c.biggest,
+        builder: (i, size) => MemoryCard(
+          key: ValueKey(i),
+          text: _game.cards[i].syllable,
+          size: size,
+          open: _game.cards[i].open,
+          matched: _game.cards[i].matched,
+          speaking: _speaking == i,
+          onTap: () => _onTap(i),
+        ),
+      );
 }
