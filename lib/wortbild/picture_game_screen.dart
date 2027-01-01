@@ -8,7 +8,7 @@ import '../silben/syllable_game.dart' show Flip;
 import '../silben/syllable_levels.dart';
 import 'picture_game.dart';
 import 'picture_levels.dart';
-import 'picture_progress.dart';
+import '../logic/level_progress.dart';
 
 /// Wortkarten haben eine blaue, Bildkarten eine orange Rückseite: So deckt
 /// das Kind immer ein Wort und ein Bild auf.
@@ -68,7 +68,7 @@ class PictureGameScreen extends RoundScreen {
     super.seed,
   });
 
-  final PictureProgress progress;
+  final LevelProgress progress;
 
   @override
   State<PictureGameScreen> createState() => _PictureGameScreenState();

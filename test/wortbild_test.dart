@@ -6,7 +6,7 @@ import 'package:ein_mal_eins/wortbild/picture_game.dart';
 import 'package:ein_mal_eins/wortbild/picture_game_screen.dart';
 import 'package:ein_mal_eins/wortbild/picture_level_screen.dart';
 import 'package:ein_mal_eins/wortbild/picture_levels.dart';
-import 'package:ein_mal_eins/wortbild/picture_progress.dart';
+import 'package:ein_mal_eins/logic/level_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -66,7 +66,7 @@ void main() {
     tester.view.physicalSize = const Size(2360, 1640);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final progress = PictureProgress.inMemory();
+    final progress = LevelProgress.inMemory();
     final sound = _Spoken();
     await tester.pumpWidget(MaterialApp(
       theme: lernspieleTheme,
@@ -130,7 +130,7 @@ void main() {
     ]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = ratio;
-      final progress = PictureProgress.inMemory();
+      final progress = LevelProgress.inMemory();
       Future<void> show(Widget home) => tester.pumpWidget(
           MaterialApp(key: UniqueKey(), theme: lernspieleTheme, home: home));
       await show(PictureLevelScreen(progress: progress, sound: sound));

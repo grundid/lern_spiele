@@ -42,7 +42,7 @@ import '../wordsearch/word_progress.dart';
 import '../wordsearch/word_search_art.dart';
 import '../wortbild/picture_level_screen.dart';
 import '../wortbild/picture_levels.dart';
-import '../wortbild/picture_progress.dart';
+import '../logic/level_progress.dart';
 import '../zahlenjagd/hunt_levels.dart';
 import '../zahlenjagd/hunt_progress.dart';
 import '../zahlenjagd/hunt_screen.dart';
@@ -59,6 +59,9 @@ import '../hampelmann/jack_select_screen.dart';
 import '../hochhaus/tower_level_screen.dart';
 import '../hochhaus/tower_progress.dart';
 import '../hochhaus/tower_puzzles.dart';
+import '../schreibmaschine/type_game.dart';
+import '../schreibmaschine/type_screens.dart';
+import '../schreibmaschine/typewriter.dart';
 import '../silben/syllable_level_screen.dart';
 import '../silben/syllable_levels.dart';
 import '../silben/syllable_progress.dart';
@@ -150,7 +153,8 @@ class MainMenuScreen extends StatelessWidget {
   PutzbotProgress get putzbotProgress => player.putzbotProgress;
   TowerProgress get towerProgress => player.towerProgress;
   SyllableProgress get syllableProgress => player.syllableProgress;
-  PictureProgress get pictureProgress => player.pictureProgress;
+  LevelProgress get pictureProgress => player.pictureProgress;
+  LevelProgress get typeProgress => player.typeProgress;
   JackProgress get jackProgress => player.jackProgress;
   BeamProgress get beamProgress => player.beamProgress;
   PuckProgress get puckProgress => player.puckProgress;
@@ -280,6 +284,16 @@ class MainMenuScreen extends StatelessWidget {
         stars: pictureProgress.totalStars,
         maxStars: pictureLevelWords.length * 3,
         open: () => PictureLevelScreen(progress: pictureProgress, sound: sound),
+      ),
+      _GameEntry(
+        category: _Category.letters,
+        title: 'Silbenschreibmaschine',
+        description: 'Schreib Wörter mit den Silbentasten!',
+        art: const TypeArt(),
+        colors: const [Color(0xFFA1887F), Color(0xFF3E2723)],
+        stars: typeProgress.totalStars,
+        maxStars: typeWords.length * 3,
+        open: () => TypeLevelScreen(progress: typeProgress, sound: sound),
       ),
       _GameEntry(
         category: _Category.letters,
@@ -460,6 +474,9 @@ class MainMenuScreen extends StatelessWidget {
                         child: _CategoryCard(
                           category: category,
                           games: _gamesOf(category),
+                          slots: _Category.values
+                              .map((c) => _gamesOf(c).length)
+                              .reduce(max),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => _CategoryScreen(
@@ -760,11 +777,16 @@ class _CategoryCard extends StatelessWidget {
   const _CategoryCard({
     required this.category,
     required this.games,
+    required this.slots,
     required this.onTap,
   });
 
   final _Category category;
   final List<_GameEntry> games;
+
+  /// Platz für so viele Bilder: die meisten Spiele einer Kategorie, damit
+  /// die Bilder in jeder Kachel gleich groß sind.
+  final int slots;
   final VoidCallback onTap;
 
   /// Größe und Abstand der Bilder, bevor sie eingepasst werden.
@@ -775,11 +797,10 @@ class _CategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       // Hohe Kachel: Bilder zu zweit nebeneinander, breite: alle in einer
-      // Reihe. Der Platz ist überall für fünf Bilder, damit sie in jeder
-      // Kachel gleich groß sind.
+      // Reihe.
       final tall = c.maxHeight > c.maxWidth;
       final u = min(c.maxWidth, c.maxHeight * (tall ? 1 : 1.6)) / 100;
-      final (cols, rows) = tall ? (2, 3) : (5, 1);
+      final (cols, rows) = tall ? (2, (slots / 2).ceil()) : (slots, 1);
       final radius = BorderRadius.circular(u * 7);
       return Material(
         borderRadius: radius,

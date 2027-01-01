@@ -560,6 +560,22 @@ def boo():
     return _loud(mix(*tracks), 0.9)
 
 
+def type_key():
+    # Schreibmaschine: Typenhebel schlägt aufs Papier, dahinter die Walze
+    return mix(
+        (0.0, [0.35 * v for v in _clack(1900, 0.05, 120, double=0.008, seed=41)]),
+        (0.022, _clack(880, 0.13, 70, double=0.01, seed=42)),
+    )
+
+
+def type_bell():
+    # Zeilenende: helle kleine Glocke, dann rutscht der Wagen zurück
+    return mix(
+        (0.0, bell(2637.0, 0.9, 0.5, 5)),
+        (0.16, _whoosh(0.3, 1400, 2600, 0.16, 43)),
+    )
+
+
 if __name__ == "__main__":
     write("correct.wav", correct())
     write("wrong.wav", wrong())
@@ -584,4 +600,6 @@ if __name__ == "__main__":
     write("puck_high.wav", puck_high())
     write("cheer.wav", cheer())
     write("boo.wav", boo())
+    write("type_key.wav", type_key())
+    write("type_bell.wav", type_bell())
     print("Sounds erzeugt in", os.path.normpath(OUT))

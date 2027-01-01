@@ -31,7 +31,9 @@ enum Sfx {
   puckMid('puck_mid.wav', 0.9),
   puckHigh('puck_high.wav', 1),
   cheer('cheer.wav', 0.7),
-  boo('boo.wav', 0.7);
+  boo('boo.wav', 0.7),
+  typeKey('type_key.wav', 0.7),
+  typeBell('type_bell.wav', 0.8);
 
   const Sfx(this.file, this.volume);
   final String file;
