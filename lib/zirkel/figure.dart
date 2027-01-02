@@ -80,7 +80,8 @@ class _Move {
   final List<(double, Pose)> keys;
   final bool front;
 
-  /// Von vorn: Die Schultern drehen sich mit den ausgestreckten Armen.
+  /// Von vorn mit gestreckten Armen, die sich beim Beugen mitdrehen; die
+  /// Hände der Haltung zählen dann nicht.
   final bool twist;
 
   /// Platz, den die Bewegung braucht.
@@ -244,8 +245,8 @@ const _windmillUp = Pose(
 // Links im Bild ist die rechte Hand; sie geht zum linken Fuß.
 const _windmillDown = Pose(
   hip: Offset(-.03, .45),
-  neck: Offset(.17, .39),
-  head: Offset(.30, .38),
+  neck: Offset(.17, .42),
+  head: Offset(.295, .38),
   handA: Offset(.25, .06),
   handB: Offset(.15, .75),
   footA: Offset(-.24, .03),
@@ -608,8 +609,13 @@ class FigurePainter extends CustomPainter {
     for (final (s, foot) in [(-1.0, p.footA), (1.0, p.footB)]) {
       _drawLeg(canvas, p.hip + Offset(s * .05, 0), foot, s, toeX: s * .035);
     }
-    final reach = p.handB - p.handA;
-    final across = twist ? reach / reach.distance : const Offset(1, 0);
+    final neck = p.head - p.neck;
+    final tilt = atan2(neck.dx, neck.dy);
+    // Bei der Windmühle drehen sich Schultern und Arme als eine gerade Linie
+    // mit, statt dass die Hände den kürzesten Weg nehmen.
+    final turned = twist ? tilt * .91 : 0.0;
+    final across = Offset(cos(turned), sin(turned));
+    final spread = across * .385;
     final down = Offset(across.dy, -across.dx);
     // Rumpf zwischen Hüfte und Schultern mit runden Ecken.
     final corners = [
@@ -625,25 +631,40 @@ class FigurePainter extends CustomPainter {
     for (var i = 0; i < 4; i++) {
       _line(canvas, corners[i], corners[(i + 1) % 4], _shirt, .11);
     }
-    for (final (s, hand) in [(-1.0, p.handA), (1.0, p.handB)]) {
+    for (final (s, hand) in [
+      (-1.0, twist ? p.neck - spread : p.handA),
+      (1.0, twist ? p.neck + spread : p.handB),
+    ]) {
       // Hängende Arme beugen nach außen, erhobene auch.
       final shoulder = p.neck + across * (s * .085) + down * .015;
       _drawArm(canvas, shoulder, hand, hand.dy < shoulder.dy ? s : -s);
     }
     final paint = Paint()..color = _dark;
     // Der Kopf neigt sich mit dem Hals.
-    final neck = p.head - p.neck;
     canvas.save();
     canvas.translate(p.head.dx, -p.head.dy);
-    canvas.rotate(atan2(neck.dx, neck.dy));
-    const h = Offset.zero;
-    canvas.drawCircle(h + const Offset(0, -.018), .095, paint);
-    canvas.drawCircle(h + const Offset(0, .01), .084, Paint()..color = _skin);
-    canvas.drawCircle(h + const Offset(-.03, 0), .011, paint);
-    canvas.drawCircle(h + const Offset(.03, 0), .011, paint);
+    canvas.rotate(tilt);
+    // Beim Vorbeugen dreht sich das Gesicht zum Boden: Augen und Mund
+    // wandern um den Kopf herum, bis man ihn von der Seite sieht.
+    final turn = twist ? tilt * .72 : 0.0;
+    final side = sin(turn);
+    canvas.drawCircle(Offset(-.022 * side, -.018), .095, paint);
+    final skin = Paint()..color = _skin;
+    canvas.drawCircle(Offset(.012 * side, .01), .084, skin);
+    if (side.abs() > .5) {
+      canvas.drawCircle(Offset(.094 * side, .014), .016, skin);
+    }
+    for (final eye in const [-.37, .37]) {
+      if (cos(eye + turn) > .1) {
+        canvas.drawCircle(Offset(.082 * sin(eye + turn), 0), .011, paint);
+      }
+    }
     canvas.drawArc(
       Rect.fromCenter(
-          center: h + const Offset(0, .022), width: .066, height: .056),
+        center: Offset(.066 * side, .022),
+        width: .066 * max(.45, cos(turn)),
+        height: .056,
+      ),
       .2,
       pi - .4,
       false,
